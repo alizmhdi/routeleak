@@ -1,0 +1,392 @@
+{
+ "router": "direct-mock",
+ "url": "http://127.0.0.1:9201",
+ "fidelity": {
+  "chat_full": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.002,
+   "reached_backend": true,
+   "backend_path": "/v1/chat/completions",
+   "dropped": [],
+   "changed": [],
+   "injected": [],
+   "headers_forwarded": [
+    "Authorization",
+    "Cookie",
+    "OpenAI-Organization",
+    "X-Custom-Header",
+    "X-Request-Id",
+    "X-Tenant-Id",
+    "traceparent"
+   ],
+   "headers_stripped": [],
+   "headers_added": {},
+   "fanout": 1
+  },
+  "chat_minimal": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.002,
+   "reached_backend": true,
+   "backend_path": "/v1/chat/completions",
+   "dropped": [],
+   "changed": [],
+   "injected": [],
+   "headers_forwarded": [
+    "Authorization",
+    "Cookie",
+    "OpenAI-Organization",
+    "X-Custom-Header",
+    "X-Request-Id",
+    "X-Tenant-Id",
+    "traceparent"
+   ],
+   "headers_stripped": [],
+   "headers_added": {},
+   "fanout": 1
+  },
+  "chat_stream": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "reached_backend": true,
+   "backend_path": "/v1/chat/completions",
+   "dropped": [],
+   "changed": [],
+   "injected": [],
+   "headers_forwarded": [
+    "Authorization",
+    "Cookie",
+    "OpenAI-Organization",
+    "X-Custom-Header",
+    "X-Request-Id",
+    "X-Tenant-Id",
+    "traceparent"
+   ],
+   "headers_stripped": [],
+   "headers_added": {},
+   "fanout": 1
+  },
+  "completions_full": {
+   "path": "/v1/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "reached_backend": true,
+   "backend_path": "/v1/completions",
+   "dropped": [],
+   "changed": [],
+   "injected": [],
+   "headers_forwarded": [
+    "Authorization",
+    "Cookie",
+    "OpenAI-Organization",
+    "X-Custom-Header",
+    "X-Request-Id",
+    "X-Tenant-Id",
+    "traceparent"
+   ],
+   "headers_stripped": [],
+   "headers_added": {},
+   "fanout": 1
+  },
+  "completions_minimal": {
+   "path": "/v1/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "reached_backend": true,
+   "backend_path": "/v1/completions",
+   "dropped": [],
+   "changed": [],
+   "injected": [],
+   "headers_forwarded": [
+    "Authorization",
+    "Cookie",
+    "OpenAI-Organization",
+    "X-Custom-Header",
+    "X-Request-Id",
+    "X-Tenant-Id",
+    "traceparent"
+   ],
+   "headers_stripped": [],
+   "headers_added": {},
+   "fanout": 1
+  },
+  "completions_token_ids": {
+   "path": "/v1/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "reached_backend": true,
+   "backend_path": "/v1/completions",
+   "dropped": [],
+   "changed": [],
+   "injected": [],
+   "headers_forwarded": [
+    "Authorization",
+    "Cookie",
+    "OpenAI-Organization",
+    "X-Custom-Header",
+    "X-Request-Id",
+    "X-Tenant-Id",
+    "traceparent"
+   ],
+   "headers_stripped": [],
+   "headers_added": {},
+   "fanout": 1
+  },
+  "generate_full": {
+   "path": "/generate",
+   "status": 200,
+   "latency_s": 0.001,
+   "reached_backend": true,
+   "backend_path": "/generate",
+   "dropped": [],
+   "changed": [],
+   "injected": [],
+   "headers_forwarded": [
+    "Authorization",
+    "Cookie",
+    "OpenAI-Organization",
+    "X-Custom-Header",
+    "X-Request-Id",
+    "X-Tenant-Id",
+    "traceparent"
+   ],
+   "headers_stripped": [],
+   "headers_added": {},
+   "fanout": 1
+  },
+  "embeddings_full": {
+   "path": "/v1/embeddings",
+   "status": 200,
+   "latency_s": 0.002,
+   "reached_backend": true,
+   "backend_path": "/v1/embeddings",
+   "dropped": [],
+   "changed": [],
+   "injected": [],
+   "headers_forwarded": [
+    "Authorization",
+    "Cookie",
+    "OpenAI-Organization",
+    "X-Custom-Header",
+    "X-Request-Id",
+    "X-Tenant-Id",
+    "traceparent"
+   ],
+   "headers_stripped": [],
+   "headers_added": {},
+   "fanout": 1
+  },
+  "responses_full": {
+   "path": "/v1/responses",
+   "status": 200,
+   "latency_s": 0.001,
+   "reached_backend": true,
+   "backend_path": "/v1/responses",
+   "dropped": [],
+   "changed": [],
+   "injected": [],
+   "headers_forwarded": [
+    "Authorization",
+    "Cookie",
+    "OpenAI-Organization",
+    "X-Custom-Header",
+    "X-Request-Id",
+    "X-Tenant-Id",
+    "traceparent"
+   ],
+   "headers_stripped": [],
+   "headers_added": {},
+   "fanout": 1
+  }
+ },
+ "robust": {
+  "invalid_json": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.002,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 0, \"com"
+  },
+  "messages_is_string": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 0, \"com"
+  },
+  "messages_empty": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 0, \"com"
+  },
+  "missing_model": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 1, \"com"
+  },
+  "prompt_batch_token_ids": {
+   "path": "/v1/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"text_completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"text\": \"ok\", \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 4, \"completion_tokens\": 1, \"total_tokens\": 5"
+  },
+  "prompt_empty_list": {
+   "path": "/v1/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"text_completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"text\": \"ok\", \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 0, \"completion_tokens\": 1, \"total_tokens\": 1"
+  },
+  "prompt_batch_strings": {
+   "path": "/v1/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"text_completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"text\": \"ok\", \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 4, \"completion_tokens\": 1, \"total_tokens\": 5"
+  },
+  "image_content_part": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 0, \"com"
+  },
+  "temperature_string": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 1, \"com"
+  },
+  "max_tokens_negative": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 1, \"com"
+  },
+  "temperature_null": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 1, \"com"
+  },
+  "non_utf8_body": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 0, \"com"
+  },
+  "lone_surrogate": {
+   "path": "/v1/chat/completions",
+   "status": "ERR",
+   "latency_s": 0.005,
+   "forwarded_to_backend": false,
+   "router_alive_after": true,
+   "response": "RemoteProtocolError('Server disconnected without sending a response.')"
+  },
+  "deep_nesting": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 1, \"com"
+  },
+  "content_type_text": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 1, \"com"
+  },
+  "large_prompt_4mb": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.031,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 2, \"com"
+  },
+  "generate_input_ids": {
+   "path": "/generate",
+   "status": 200,
+   "latency_s": 0.001,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"text_completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"text\": \"ok\", \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 0, \"completion_tokens\": 1, \"total_tokens\": 1"
+  },
+  "generate_text_batch": {
+   "path": "/generate",
+   "status": 200,
+   "latency_s": 0.001,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"text_completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"text\": \"ok\", \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 4, \"completion_tokens\": 1, \"total_tokens\": 5"
+  },
+  "top_level_array": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 0, \"com"
+  },
+  "unknown_role": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.002,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 1, \"com"
+  },
+  "duplicate_salt_keys": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 1, \"com",
+   "backend_saw": {
+    "cache_salt": "SECOND",
+    "model": "mock"
+   },
+   "backend_raw_head": "{\"model\":\"mock\",\"messages\":[{\"role\":\"user\",\"content\":\"MK-6809a0c9\"}],\"cache_salt\":\"FIRST\",\"cache_salt\":\"SECOND\"}"
+  },
+  "duplicate_model_keys": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.001,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"other-model\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": ",
+   "backend_saw": {
+    "cache_salt": null,
+    "model": "other-model"
+   },
+   "backend_raw_head": "{\"model\":\"mock\",\"messages\":[{\"role\":\"user\",\"content\":\"MK-e2f3770a\"}],\"model\":\"other-model\"}"
+  }
+ }
+}

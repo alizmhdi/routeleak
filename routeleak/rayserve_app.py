@@ -24,7 +24,8 @@ def main():
     ap.add_argument("--model-id", default="qwen")
     ap.add_argument("--replicas", type=int, default=2)
     ap.add_argument("--num-gpus", type=float, default=1.0,
-                    help="GPUs per replica; use 0.5 to pack 2 replicas per L40S")
+                    help="(reserved) ignored: Ray Serve LLM sizes GPUs from engine "
+                         "parallelism; TP=1 => 1 GPU per replica")
     ap.add_argument("--router", choices=["prefix", "default"], default="prefix")
     ap.add_argument("--match-rate-threshold", type=float, default=0.1)
     ap.add_argument("--max-model-len", type=int, default=8192)
@@ -34,9 +35,11 @@ def main():
     ap.add_argument("--port", type=int, default=8000)
     a = ap.parse_args()
 
+    # Do NOT set ray_actor_options num_gpus: Ray Serve LLM reserves GPUs for the
+    # vLLM engine from its parallelism (TP=1 -> 1 GPU/replica). Adding it here
+    # double-reserves (CPU:1, GPU:2 per replica) and overflows a 2-GPU box.
     deployment_config = {
         "autoscaling_config": {"min_replicas": a.replicas, "max_replicas": a.replicas},
-        "ray_actor_options": {"num_gpus": a.num_gpus},
     }
     if a.router == "prefix":
         from ray.serve.llm.request_router import PrefixCacheAffinityRouter
