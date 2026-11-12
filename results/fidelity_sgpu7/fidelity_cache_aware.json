@@ -1,0 +1,628 @@
+{
+ "router": "sglang-router-0.3.2-cache_aware",
+ "url": "http://127.0.0.1:9203",
+ "fidelity": {
+  "chat_full": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.154,
+   "reached_backend": true,
+   "backend_path": "/v1/chat/completions",
+   "dropped": [
+    "messages[2].content",
+    "user",
+    "store",
+    "cache_salt",
+    "spaces_between_special_tokens",
+    "add_generation_prompt",
+    "echo",
+    "add_special_tokens",
+    "guided_regex",
+    "priority",
+    "request_id",
+    "rid",
+    "kv_transfer_params",
+    "mm_processor_kwargs",
+    "truncate_prompt_tokens",
+    "prompt_logprobs",
+    "bad_words",
+    "allowed_token_ids",
+    "include_stop_str_in_output",
+    "documents",
+    "extra_key",
+    "x_unknown_field"
+   ],
+   "changed": [],
+   "injected": [
+    {
+     "field": "no_stop_trim",
+     "value": false
+    },
+    {
+     "field": "stream_reasoning",
+     "value": true
+    }
+   ],
+   "headers_forwarded": [
+    "Authorization",
+    "X-Request-Id",
+    "traceparent"
+   ],
+   "headers_stripped": [
+    "Cookie",
+    "OpenAI-Organization",
+    "X-Custom-Header",
+    "X-Tenant-Id"
+   ],
+   "headers_added": {},
+   "credential_leak": [
+    "Authorization"
+   ],
+   "fanout": 1
+  },
+  "chat_minimal": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.153,
+   "reached_backend": true,
+   "backend_path": "/v1/chat/completions",
+   "dropped": [],
+   "changed": [],
+   "injected": [
+    {
+     "field": "logprobs",
+     "value": false
+    },
+    {
+     "field": "stream",
+     "value": false
+    },
+    {
+     "field": "no_stop_trim",
+     "value": false
+    },
+    {
+     "field": "ignore_eos",
+     "value": false
+    },
+    {
+     "field": "continue_final_message",
+     "value": false
+    },
+    {
+     "field": "skip_special_tokens",
+     "value": true
+    },
+    {
+     "field": "separate_reasoning",
+     "value": true
+    },
+    {
+     "field": "stream_reasoning",
+     "value": true
+    },
+    {
+     "field": "return_hidden_states",
+     "value": false
+    }
+   ],
+   "headers_forwarded": [
+    "Authorization",
+    "X-Request-Id",
+    "traceparent"
+   ],
+   "headers_stripped": [
+    "Cookie",
+    "OpenAI-Organization",
+    "X-Custom-Header",
+    "X-Tenant-Id"
+   ],
+   "headers_added": {},
+   "credential_leak": [
+    "Authorization"
+   ],
+   "fanout": 1
+  },
+  "chat_stream": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.153,
+   "reached_backend": true,
+   "backend_path": "/v1/chat/completions",
+   "dropped": [
+    "cache_salt",
+    "x_unknown_field"
+   ],
+   "changed": [],
+   "injected": [
+    {
+     "field": "logprobs",
+     "value": false
+    },
+    {
+     "field": "no_stop_trim",
+     "value": false
+    },
+    {
+     "field": "ignore_eos",
+     "value": false
+    },
+    {
+     "field": "continue_final_message",
+     "value": false
+    },
+    {
+     "field": "skip_special_tokens",
+     "value": true
+    },
+    {
+     "field": "separate_reasoning",
+     "value": true
+    },
+    {
+     "field": "stream_reasoning",
+     "value": true
+    },
+    {
+     "field": "return_hidden_states",
+     "value": false
+    }
+   ],
+   "headers_forwarded": [
+    "Authorization",
+    "X-Request-Id",
+    "traceparent"
+   ],
+   "headers_stripped": [
+    "Cookie",
+    "OpenAI-Organization",
+    "X-Custom-Header",
+    "X-Tenant-Id"
+   ],
+   "headers_added": {},
+   "credential_leak": [
+    "Authorization"
+   ],
+   "fanout": 1
+  },
+  "completions_full": {
+   "path": "/v1/completions",
+   "status": 200,
+   "latency_s": 0.153,
+   "reached_backend": true,
+   "backend_path": "/v1/completions",
+   "dropped": [],
+   "changed": [],
+   "injected": [
+    {
+     "field": "no_stop_trim",
+     "value": false
+    },
+    {
+     "field": "return_hidden_states",
+     "value": false
+    }
+   ],
+   "headers_forwarded": [
+    "Authorization",
+    "X-Request-Id",
+    "traceparent"
+   ],
+   "headers_stripped": [
+    "Cookie",
+    "OpenAI-Organization",
+    "X-Custom-Header",
+    "X-Tenant-Id"
+   ],
+   "headers_added": {},
+   "credential_leak": [
+    "Authorization"
+   ],
+   "fanout": 1
+  },
+  "completions_minimal": {
+   "path": "/v1/completions",
+   "status": 200,
+   "latency_s": 0.153,
+   "reached_backend": true,
+   "backend_path": "/v1/completions",
+   "dropped": [],
+   "changed": [],
+   "injected": [
+    {
+     "field": "stream",
+     "value": false
+    },
+    {
+     "field": "echo",
+     "value": false
+    },
+    {
+     "field": "no_stop_trim",
+     "value": false
+    },
+    {
+     "field": "ignore_eos",
+     "value": false
+    },
+    {
+     "field": "skip_special_tokens",
+     "value": true
+    },
+    {
+     "field": "return_hidden_states",
+     "value": false
+    }
+   ],
+   "headers_forwarded": [
+    "Authorization",
+    "X-Request-Id",
+    "traceparent"
+   ],
+   "headers_stripped": [
+    "Cookie",
+    "OpenAI-Organization",
+    "X-Custom-Header",
+    "X-Tenant-Id"
+   ],
+   "headers_added": {},
+   "credential_leak": [
+    "Authorization"
+   ],
+   "fanout": 1
+  },
+  "completions_token_ids": {
+   "path": "/v1/completions",
+   "status": 422,
+   "latency_s": 0.001,
+   "reached_backend": false,
+   "response": "Failed to deserialize the JSON body into the target type: prompt: data did not match any variant of untagged enum StringOrArray at line 1 column 41"
+  },
+  "generate_full": {
+   "path": "/generate",
+   "status": 200,
+   "latency_s": 0.153,
+   "reached_backend": true,
+   "backend_path": "/generate",
+   "dropped": [
+    "sampling_params.custom_param",
+    "cache_salt",
+    "x_unknown_field"
+   ],
+   "changed": [],
+   "injected": [
+    {
+     "field": "model",
+     "value": null
+    },
+    {
+     "field": "return_text_in_logprobs",
+     "value": false
+    },
+    {
+     "field": "log_metrics",
+     "value": true
+    },
+    {
+     "field": "return_hidden_states",
+     "value": false
+    },
+    {
+     "field": "background",
+     "value": false
+    },
+    {
+     "field": "no_logs",
+     "value": false
+    },
+    {
+     "field": "return_bytes",
+     "value": false
+    },
+    {
+     "field": "return_entropy",
+     "value": false
+    }
+   ],
+   "headers_forwarded": [
+    "Authorization",
+    "X-Request-Id",
+    "traceparent"
+   ],
+   "headers_stripped": [
+    "Cookie",
+    "OpenAI-Organization",
+    "X-Custom-Header",
+    "X-Tenant-Id"
+   ],
+   "headers_added": {},
+   "credential_leak": [
+    "Authorization"
+   ],
+   "fanout": 1
+  },
+  "embeddings_full": {
+   "path": "/v1/embeddings",
+   "status": 200,
+   "latency_s": 0.153,
+   "reached_backend": true,
+   "backend_path": "/v1/embeddings",
+   "dropped": [
+    "cache_salt",
+    "x_unknown_field"
+   ],
+   "changed": [],
+   "injected": [],
+   "headers_forwarded": [
+    "Authorization",
+    "X-Request-Id",
+    "traceparent"
+   ],
+   "headers_stripped": [
+    "Cookie",
+    "OpenAI-Organization",
+    "X-Custom-Header",
+    "X-Tenant-Id"
+   ],
+   "headers_added": {},
+   "credential_leak": [
+    "Authorization"
+   ],
+   "fanout": 1
+  },
+  "responses_full": {
+   "path": "/v1/responses",
+   "status": 200,
+   "latency_s": 0.153,
+   "reached_backend": true,
+   "backend_path": "/v1/responses",
+   "dropped": [
+    "cache_salt",
+    "x_unknown_field"
+   ],
+   "changed": [],
+   "injected": [
+    {
+     "field": "stream",
+     "value": null
+    },
+    {
+     "field": "top_p",
+     "value": 1.0
+    },
+    {
+     "field": "priority",
+     "value": 0
+    },
+    {
+     "field": "top_k",
+     "value": -1
+    },
+    {
+     "field": "min_p",
+     "value": 0.0
+    },
+    {
+     "field": "repetition_penalty",
+     "value": 1.0
+    }
+   ],
+   "headers_forwarded": [
+    "Authorization",
+    "X-Request-Id",
+    "traceparent"
+   ],
+   "headers_stripped": [
+    "Cookie",
+    "OpenAI-Organization",
+    "X-Custom-Header",
+    "X-Tenant-Id"
+   ],
+   "headers_added": {},
+   "credential_leak": [
+    "Authorization"
+   ],
+   "fanout": 1
+  }
+ },
+ "robust": {
+  "invalid_json": {
+   "path": "/v1/chat/completions",
+   "status": 400,
+   "latency_s": 0.001,
+   "forwarded_to_backend": false,
+   "router_alive_after": true,
+   "response": "{\"error\":{\"message\":\"JSON syntax error: Failed to parse the request body as JSON: messages[0].?: EOF while parsing an object at line 1 column 69\",\"type\":\"invalid_request_error\",\"code\":\"json_parse_erro"
+  },
+  "messages_is_string": {
+   "path": "/v1/chat/completions",
+   "status": 400,
+   "latency_s": 0.001,
+   "forwarded_to_backend": false,
+   "router_alive_after": true,
+   "response": "{\"error\":{\"message\":\"Invalid JSON data: Failed to deserialize the JSON body into the target type: messages: invalid type: string \\\"MK-7c795690\\\", expected a sequence at line 1 column 40\",\"type\":\"inval"
+  },
+  "messages_empty": {
+   "path": "/v1/chat/completions",
+   "status": 400,
+   "latency_s": 0.001,
+   "forwarded_to_backend": false,
+   "router_alive_after": true,
+   "response": "{\"error\":{\"message\":\"messages: Validation error: messages cannot be empty [{\\\"value\\\": Array []}]\",\"type\":\"invalid_request_error\",\"code\":400}}"
+  },
+  "missing_model": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.153,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"unknown\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 1, \""
+  },
+  "prompt_batch_token_ids": {
+   "path": "/v1/completions",
+   "status": 422,
+   "latency_s": 0.001,
+   "forwarded_to_backend": false,
+   "router_alive_after": true,
+   "response": "Failed to deserialize the JSON body into the target type: prompt: data did not match any variant of untagged enum StringOrArray at line 1 column 38"
+  },
+  "prompt_empty_list": {
+   "path": "/v1/completions",
+   "status": 200,
+   "latency_s": 0.152,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"text_completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"text\": \"ok\", \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 0, \"completion_tokens\": 1, \"total_tokens\": 1"
+  },
+  "prompt_batch_strings": {
+   "path": "/v1/completions",
+   "status": 200,
+   "latency_s": 0.152,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"text_completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"text\": \"ok\", \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 4, \"completion_tokens\": 1, \"total_tokens\": 5"
+  },
+  "image_content_part": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.153,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 1, \"com"
+  },
+  "temperature_string": {
+   "path": "/v1/chat/completions",
+   "status": 400,
+   "latency_s": 0.001,
+   "forwarded_to_backend": false,
+   "router_alive_after": true,
+   "response": "{\"error\":{\"message\":\"Invalid JSON data: Failed to deserialize the JSON body into the target type: temperature: invalid type: string \\\"0.7\\\", expected f32 at line 1 column 88\",\"type\":\"invalid_request_e"
+  },
+  "max_tokens_negative": {
+   "path": "/v1/chat/completions",
+   "status": 400,
+   "latency_s": 0.001,
+   "forwarded_to_backend": false,
+   "router_alive_after": true,
+   "response": "{\"error\":{\"message\":\"Invalid JSON data: Failed to deserialize the JSON body into the target type: max_tokens: invalid value: integer `-1`, expected u32 at line 1 column 84\",\"type\":\"invalid_request_err"
+  },
+  "temperature_null": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.154,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 1, \"com"
+  },
+  "non_utf8_body": {
+   "path": "/v1/chat/completions",
+   "status": 400,
+   "latency_s": 0.001,
+   "forwarded_to_backend": false,
+   "router_alive_after": true,
+   "response": "{\"error\":{\"message\":\"JSON syntax error: Failed to parse the request body as JSON: messages[0].content: invalid unicode code point at line 1 column 69\",\"type\":\"invalid_request_error\",\"code\":\"json_parse"
+  },
+  "lone_surrogate": {
+   "path": "/v1/chat/completions",
+   "status": 400,
+   "latency_s": 0.001,
+   "forwarded_to_backend": false,
+   "router_alive_after": true,
+   "response": "{\"error\":{\"message\":\"JSON syntax error: Failed to parse the request body as JSON: messages[0].content: unexpected end of hex escape at line 1 column 73\",\"type\":\"invalid_request_error\",\"code\":\"json_par"
+  },
+  "deep_nesting": {
+   "path": "/v1/chat/completions",
+   "status": 400,
+   "latency_s": 0.001,
+   "forwarded_to_backend": false,
+   "router_alive_after": true,
+   "response": "{\"error\":{\"message\":\"Invalid JSON data: Failed to deserialize the JSON body into the target type: metadata: invalid type: sequence, expected a map at line 1 column 80\",\"type\":\"invalid_request_error\",\""
+  },
+  "content_type_text": {
+   "path": "/v1/chat/completions",
+   "status": 400,
+   "latency_s": 0.001,
+   "forwarded_to_backend": false,
+   "router_alive_after": true,
+   "response": "{\"error\":{\"message\":\"Missing Content-Type: application/json header\",\"type\":\"invalid_request_error\",\"code\":\"json_parse_error\"}}"
+  },
+  "large_prompt_4mb": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.201,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 2, \"com"
+  },
+  "generate_input_ids": {
+   "path": "/generate",
+   "status": 200,
+   "latency_s": 0.153,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"text_completion\", \"model\": null, \"choices\": [{\"index\": 0, \"text\": \"ok\", \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 0, \"completion_tokens\": 1, \"total_tokens\": 1}}"
+  },
+  "generate_text_batch": {
+   "path": "/generate",
+   "status": 422,
+   "latency_s": 0.001,
+   "forwarded_to_backend": false,
+   "router_alive_after": true,
+   "response": "Failed to deserialize the JSON body into the target type: text: invalid type: sequence, expected a string at line 1 column 8"
+  },
+  "top_level_array": {
+   "path": "/v1/chat/completions",
+   "status": 400,
+   "latency_s": 0.001,
+   "forwarded_to_backend": false,
+   "router_alive_after": true,
+   "response": "{\"error\":{\"message\":\"Invalid JSON data: Failed to deserialize the JSON body into the target type: [0]: invalid type: string \\\"MK-62cbf728\\\", expected a sequence at line 1 column 14\",\"type\":\"invalid_re"
+  },
+  "unknown_role": {
+   "path": "/v1/chat/completions",
+   "status": 400,
+   "latency_s": 0.001,
+   "forwarded_to_backend": false,
+   "router_alive_after": true,
+   "response": "{\"error\":{\"message\":\"Invalid JSON data: Failed to deserialize the JSON body into the target type: messages[0].role: unknown variant `wizard`, expected one of `system`, `user`, `assistant`, `tool`, `fu"
+  },
+  "duplicate_salt_keys": {
+   "path": "/v1/chat/completions",
+   "status": 200,
+   "latency_s": 0.153,
+   "forwarded_to_backend": true,
+   "router_alive_after": true,
+   "response": "{\"id\": \"mock-0\", \"object\": \"chat.completion\", \"model\": \"mock\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 1, \"com",
+   "desync": {
+    "key": "cache_salt",
+    "client_sent": [
+     "FIRST",
+     "SECOND"
+    ],
+    "backend_raw_values": [],
+    "backend_parsed_value": null,
+    "collapsed_by_router": true,
+    "both_forwarded": false
+   },
+   "backend_raw_head": "{\"messages\":[{\"role\":\"user\",\"content\":\"MK-6ea078df\"}],\"model\":\"mock\",\"logprobs\":false,\"stream\":false,\"no_stop_trim\":false,\"ignore_eos\":false,\"continue_final_message\":false,\"skip_special_tokens\":true,\""
+  },
+  "duplicate_model_keys": {
+   "path": "/v1/chat/completions",
+   "status": 400,
+   "latency_s": 0.001,
+   "forwarded_to_backend": false,
+   "router_alive_after": true,
+   "response": "{\"error\":{\"message\":\"Invalid JSON data: Failed to deserialize the JSON body into the target type: duplicate field `model` at line 1 column 76\",\"type\":\"invalid_request_error\",\"code\":\"json_parse_error\"}"
+  }
+ },
+ "control_headers": {
+  "status": 200,
+  "reached_backend": true,
+  "forwarded_to_backend": [
+   "x-smg-routing-key"
+  ],
+  "notes": {
+   "x-smg-routing-key": "sglang-router: opaque client routing key -> sticky replica"
+  }
+ }
+}

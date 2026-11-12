@@ -1,0 +1,144 @@
+diff --git a/crates/protocols/src/chat.rs b/crates/protocols/src/chat.rs
+index b139b18..5ac9834 100644
+--- a/crates/protocols/src/chat.rs
++++ b/crates/protocols/src/chat.rs
+@@ -779,6 +779,18 @@ impl GenerationRequest for ChatCompletionRequest {
+     fn extract_text_for_routing(&self) -> String {
+         // Extract text from messages for routing decisions
+         // Use a single buffer to avoid intermediate Vec<String> allocations
++        //
++        // SECURITY/CORRECTNESS: text alone is not the full prefix the engine keys
++        // on. Two requests with identical text but a different attached image, a
++        // different chat_template_kwargs (e.g. enable_thinking), route to the same
++        // replica even though the engine treats them as distinct prompts. That
++        // co-locates tenants the engine keeps apart -- a placement side channel
++        // that survives correct cache_salt (cache_salt/extra_key/lora are handled
++        // by CacheNamespace; these fields are not). We fold a compact digest of
++        // the non-text content and chat_template_kwargs into the routing text so
++        // such requests get distinct keys. Text-only requests are unaffected (the
++        // digest is appended only when one of these fields is present), so shared
++        // public prefixes keep full cache affinity.
+         let mut buffer = String::new();
+         let mut has_content = false;
+ 
+@@ -833,10 +845,72 @@ impl GenerationRequest for ChatCompletionRequest {
+             }
+         }
+ 
++        // Append a fixed-width digest of the non-text prefix (images/audio/video
++        // and chat_template_kwargs) when present. '\u{1}' never begins prompt text,
++        // so this does not collide with real content, and text-only requests are
++        // left byte-identical to preserve shared-prefix affinity.
++        if let Some(digest) = self.nontext_routing_digest() {
++            buffer.push('\u{1}');
++            buffer.push_str("mm");
++            buffer.push_str(&format!("{digest:016x}"));
++        }
++
+         buffer
+     }
+ }
+ 
++impl ChatCompletionRequest {
++    /// Digest of the parts of the prompt that change the engine's computation but
++    /// are invisible to text-only routing: non-text content parts (image/audio/
++    /// video/unknown) and `chat_template_kwargs`. Returns `None` when the request
++    /// is plain text with no template kwargs, so those requests route exactly as
++    /// before. The hash only needs to be stable within a running router.
++    fn nontext_routing_digest(&self) -> Option<u64> {
++        use std::collections::BTreeMap;
++        use std::hash::{Hash, Hasher};
++
++        let mut hasher = std::collections::hash_map::DefaultHasher::new();
++        let mut any = false;
++
++        for msg in &self.messages {
++            let content = match msg {
++                ChatMessage::System { content, .. }
++                | ChatMessage::User { content, .. }
++                | ChatMessage::Tool { content, .. }
++                | ChatMessage::Developer { content, .. }
++                | ChatMessage::Root { content, .. } => Some(content),
++                ChatMessage::Assistant { content, .. } => content.as_ref(),
++                ChatMessage::Function { .. } => None,
++            };
++            if let Some(MessageContent::Parts(parts)) = content {
++                for part in parts {
++                    if matches!(part, ContentPart::Text { .. }) {
++                        continue;
++                    }
++                    // Serialize the media part to a stable string and hash it.
++                    if let Ok(s) = serde_json::to_string(part) {
++                        any = true;
++                        s.hash(&mut hasher);
++                    }
++                }
++            }
++        }
++
++        if let Some(kwargs) = &self.chat_template_kwargs {
++            if !kwargs.is_empty() {
++                any = true;
++                // HashMap iteration order is nondeterministic; sort keys first.
++                for (k, v) in kwargs.iter().collect::<BTreeMap<_, _>>() {
++                    k.hash(&mut hasher);
++                    v.to_string().hash(&mut hasher);
++                }
++            }
++        }
++
++        any.then(|| hasher.finish())
++    }
++}
++
+ // ============================================================================
+ // Response Types
+ // ============================================================================
+@@ -1192,4 +1266,47 @@ mod tests {
+         .unwrap();
+         assert!(bare.cache_partition().is_empty());
+     }
++
++    #[test]
++    fn routing_text_separates_images_and_template_kwargs() {
++        let route = |v: Value| -> String {
++            let req: ChatCompletionRequest = serde_json::from_value(v).unwrap();
++            req.extract_text_for_routing()
++        };
++        let text_only = json!({
++            "model": "m",
++            "messages": [{"role": "user", "content": "shared prefix"}]
++        });
++        let with_text_parts = json!({
++            "model": "m",
++            "messages": [{"role": "user", "content": [{"type": "text", "text": "shared prefix"}]}]
++        });
++        let img = |u: &str| json!({
++            "model": "m",
++            "messages": [{"role": "user", "content": [
++                {"type": "text", "text": "shared prefix"},
++                {"type": "image_url", "image_url": {"url": u}}
++            ]}]
++        });
++        let tmpl = |think: bool| json!({
++            "model": "m",
++            "messages": [{"role": "user", "content": "shared prefix"}],
++            "chat_template_kwargs": {"enable_thinking": think}
++        });
++
++        // Text-only requests are unchanged -> shared public prefixes keep affinity.
++        assert_eq!(route(text_only.clone()), "shared prefix");
++        assert_eq!(route(with_text_parts), "shared prefix");
++
++        // Same text, different image -> different routing key (engine sees different prompt).
++        assert_ne!(route(img("data:a")), route(img("data:b")));
++        // Same text, same image -> identical routing key (still cache-affine).
++        assert_eq!(route(img("data:a")), route(img("data:a")));
++        // An image at all diverges from the text-only key.
++        assert_ne!(route(img("data:a")), route(text_only.clone()));
++
++        // chat_template_kwargs changes the rendered prompt -> different routing key.
++        assert_ne!(route(tmpl(true)), route(tmpl(false)));
++        assert_ne!(route(tmpl(true)), route(text_only));
++    }
+ }

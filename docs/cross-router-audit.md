@@ -128,6 +128,113 @@ Closed-world prefix fingerprinting through `vllm-router` over **2 real vLLM engi
 
 ---
 
+## 9. Second pass — bug classes that survive correct salting
+
+The first pass left one open question (§6): with `cache_salt` correctly honored,
+co-location still happens but gives no timing signal. That framed the result as
+"salt ⇒ no co-location/timing bug." This pass asks the inverse: **what other
+router bugs remain once salt is honored?** We read the router sources for the
+request→engine hop (not just the salt field) and generalized the harness from a
+single field (`cache_salt`) to a differential **request-fidelity + routing-key
+completeness** audit. Six classes fall out, none of which `cache_salt` fixes.
+
+### 9.1 New detectors added to the framework
+
+`routeleak/fidelity_audit.py` (differential: send through the router, diff against
+what the recording mock backend received) now also flags:
+
+- **`credleak`** — tenant `Authorization`/`Cookie`/`OpenAI-Organization`/API-key
+  headers reaching a shared backend.
+- **`control`** — client-supplied *trusted routing-control* headers that reach the
+  backend (`x-smg-routing-key`/`-tokens`, `routing-strategy`, `x-session-id`,
+  `x-aibrix-session-key`, `x-request-priority`, `target-pod`). Each is a direct
+  replica selector; honoring one from the client is a co-location primitive that
+  needs no shared prefix and ignores the salt.
+- **`desync`** — duplicate JSON keys: we diff the router-forwarded value against
+  the raw bytes, catching the case where the router routes/namespaces on one value
+  (first- vs last-wins) while the engine resolves another.
+
+`routeleak/location_attack.py` gained **`--vary FIELD`**: victim and attacker send
+the *same prefix text* and differ only in `FIELD`. Co-location that survives means
+the routing key ignores `FIELD`. For `FIELD ∈ {cache_salt, extra_key, lora_path,
+image, chat_template_kwargs}` that is a bug whenever the engine treats the field as
+cache-/output-relevant; `--vary routing_header` instead abuses a control header to
+pin a replica with *distinct* prefixes. `routeleak/mock_router_buggy.py` is a
+self-test fixture (and a faithful emulation of this repo's salt-aware patch,
+`MODE=salt_aware[_fixed]`).
+
+### 9.2 Results (sgpu7, 2× L40S; mock backends = operator ground truth)
+
+**Routing-key completeness — real `sglang-router` 0.3.2, `cache_aware`, N=2.**
+Co-location rate (attacker lands on victim's replica), random baseline 0.50:
+
+| `--vary` | none | cache_salt | extra_key | lora_path | image | chat_template_kwargs | routing_header |
+|---|---|---|---|---|---|---|---|
+| co-location | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.50 |
+
+0.3.2 namespaces nothing, so every field co-locates (this is the §4 result, now
+per-field). `x-smg-routing-key` is **forwarded to the backend** (control probe) but
+0.3.2's `cache_aware` does not yet route on it (0.50), so it is an injection
+surface, not yet a selector, in this version.
+
+**The decisive contrast — a *correctly salt-aware* router** (faithful emulation of
+`router-patch/`, which keys the prefix tree on `(extra_key, cache_salt)`), N=4,
+baseline 0.25:
+
+| `--vary` | cache_salt | extra_key | lora_path | image | chat_template_kwargs |
+|---|---|---|---|---|---|
+| salt-aware (before) | ~chance | ~chance | **1.00** | **1.00** | **1.00** |
+| salt-aware **+ fix** (after) | ~chance | ~chance | **0.17** | **0.25** | **0.33** |
+
+So correct salting closes the `cache_salt`/`extra_key` placement channel **but the
+router still deterministically co-locates tenants that differ only in `lora_path`,
+attached image content, or `chat_template_kwargs`** — fields that change the engine's
+actual prompt/output. That is a placement side channel that survives correct
+salting, i.e. exactly the "other bug" this pass was looking for. (Current upstream
+`smg` already folds `lora_path` into its namespace; `image` and
+`chat_template_kwargs` remain.)
+
+**Credential leak & salt-drop on secondary endpoints** (fidelity pass, now
+classified; `results/fidelity/`):
+
+| Router | Forwards `Cookie`/`Org`/custom hdrs to backend | `cache_salt` dropped on |
+|---|---|---|
+| `sglang-router` 0.3.2 | no (allow-lists; forwards `Authorization`) | chat, generate, responses, embeddings |
+| `smg` (current) | no | embeddings |
+| `vllm-router` 0.1.17 | **yes** (Cookie, Org, X-Tenant-Id, …) | `/generate` (+ `extra_key`), embeddings |
+| AIBrix v0.8.0 | **yes** | — (honored on tested endpoints) |
+
+`vllm-router` and AIBrix leak every tenant header to the shared engine; the salt-drop
+is wider than §3 reported (it also hits `/generate` and embeddings on `vllm-router`).
+
+**Desync** — duplicate `cache_salt` keys: `sglang-router` 0.3.2 re-serializes and
+collapses to a single value (here it drops salt entirely); duplicate `model` keys are
+rejected (400). Routers that forward raw bytes (vllm-router, AIBrix) instead let both
+values through, so the engine's parser, not the router, decides — the exploitable
+variant.
+
+### 9.3 Fix (implemented, compile- and test-verified on sgpu7)
+
+`router-patch/smg-routing-completeness.patch` — folds a compact digest of the
+non-text content (image/audio/video parts) and `chat_template_kwargs` into
+`ChatCompletionRequest::extract_text_for_routing`, only when present (text-only
+requests are byte-identical, so shared public prefixes keep full cache affinity).
+Combined with the existing `(cache_salt, extra_key, lora_path)` namespace, the
+routing key now mirrors every field the engine keys on. Verified against the current
+`smg` tree (`openai-protocol` 1.14.0): `cargo check` clean, **148/148** crate tests
+pass including a new `routing_text_separates_images_and_template_kwargs`, and the
+harness shows co-location for `lora_path`/`image`/`chat_template_kwargs` dropping
+from 1.00 to chance (§9.2).
+
+**Recommended (not yet patched) fixes for the other classes:** strip client-supplied
+routing-control headers (`x-smg-routing-*`, `routing-strategy`, `x-session-id`,
+`x-request-priority`, `target-pod`) at ingress or require them to be operator-signed;
+allow-list forwarded headers so tenant credentials never reach the engine
+(as `smg` already does, unlike `vllm-router`/AIBrix); add `cache_salt`/`extra_key`
+to the Responses/Embeddings structs; and reject duplicate top-level JSON keys.
+
+---
+
 ## Appendix — artifacts produced
 
 | File | Purpose |
@@ -136,5 +243,9 @@ Closed-world prefix fingerprinting through `vllm-router` over **2 real vLLM engi
 | `routeleak/test_rayserve_salt.py` | TTFT-based salt-passthrough probe (real engines) |
 | `scripts/launch_vllm_backends.sh` | standalone vLLM OpenAI backends for external routers |
 | `aibrix/mock_backend.py`, `aibrix/mock-deploy.yaml` | GPU-free mock echo backend + k8s manifest (audit harness) |
-| `routeleak/location_attack.py` | co-location rate measurement (mock `/_audit`) |
+| `routeleak/location_attack.py` | co-location + **routing-key completeness** (`--vary`) measurement |
 | `routeleak/full_attack.py` | end-to-end black-box K-way fingerprinting (real engines) |
+| `routeleak/fidelity_audit.py` | differential request-fidelity + control-header/credleak/desync audit |
+| `routeleak/mock_router_buggy.py` | self-test fixture + salt-aware router emulation (`MODE=salt_aware[_fixed]`) |
+| `scripts/run_fidelity_suite.sh` | one-shot: launch sglang-router + mock backends, run the full suite |
+| `router-patch/smg-routing-completeness.patch` | **fix**: fold image + chat_template_kwargs into the routing key (compile + 148 tests on sgpu7) |

@@ -472,7 +472,9 @@ def main():
     if cc:
         print(f"  [C] control_headers        status={cc['status']} reached={cc['reached_backend']}")
         if cc["forwarded_to_backend"]:
-            print(f"        *** CLIENT CONTROL HEADERS honored at backend: {cc['forwarded_to_backend']}")
+            print(f"        *** CLIENT CONTROL HEADERS reached backend (injection surface; "
+                  f"use location_attack --vary routing_header to confirm it steers placement): "
+                  f"{cc['forwarded_to_backend']}")
             for h in cc["forwarded_to_backend"]:
                 print(f"            - {h}: {cc['notes'][h]}")
         else:
