@@ -49,14 +49,16 @@ Three conditions:
 
 ## Root cause: router explicitly ignores `cache_salt`
 
-Source-code inspection of the latest sglang-router (main branch, Sep 2026) confirms this is by design:
+Source-code inspection of SGLang's routers confirms this is by design. The comment below is from the experimental KV-event router on SGLang `main` (re-checked 2026-09-26; file last changed 2026-09-20):
 
 ```rust
 // experimental/sgl-router/src/state/kv_events/wire.rs
 // Keys the gateway does not route on (`cache_salt`, `session_id`) are ignored.
 ```
 
-The router's event-based KV index skips `cache_salt` and `session_id` when building its prefix tree. This is true in every version of the router, including the latest.
+The router's event-based KV index skips `cache_salt` and `session_id` when building its prefix tree. The router SGLang ships (sglang-router 0.3.2, bundled through v0.5.20) doesn't read the salt at all when routing.
+
+**Upstream change:** smg, the successor gateway, made cache-aware routing salt-aware on 2026-09-06 ([smg#2435](https://github.com/smg-project/smg/pull/2435)), framing it as a routing-efficiency defect ([smg#2420](https://github.com/smg-project/smg/issues/2420)). So the RQ2 composition failure holds for SGLang's own routers but not for smg ≥ that change. smg still leaves KV-event mode and gRPC paths unpartitioned. See [related-work.md](related-work.md).
 
 ## Additional finding: `cache_salt` was broken in SGLang ≤ 0.5.10
 
@@ -68,6 +70,10 @@ During investigation, we discovered that `cache_salt` was silently ignored by th
 - Result: different salts shared the same KV cache — zero isolation
 
 This was fixed in v0.5.11 (the kwarg was added). Our RQ2 experiment runs on 0.5.19 where salt works natively.
+
+## Scope caveat: the router drops `cache_salt` on chat and `/generate`
+
+RQ2 used `/v1/completions`, the only endpoint where the stock router (0.3.2) forwards `cache_salt` to the engine. On `/v1/chat/completions` and `/generate`, the router's typed request structs have no `cache_salt` field, so the router strips the salt before forwarding. The engine then caches salted traffic as unsalted and shares it across tenants. Measured with the RQ2 method on chat: AUC 1.000 and 100% attacker cache hits even with per-tenant salts. See [defense-salt-aware-router.md](defense-salt-aware-router.md).
 
 ## What this means
 

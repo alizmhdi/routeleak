@@ -55,6 +55,8 @@ async def main():
     ap.add_argument("--prompt-words", type=int, default=500,
                     help="Words per system prompt (~1500 tokens)")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--salt-per-tenant", action="store_true",
+                    help="Each tenant sends cache_salt=tenant_<id>")
     ap.add_argument("--tag", default="")
     ap.add_argument("--out", default="results.jsonl")
     args = ap.parse_args()
@@ -84,7 +86,8 @@ async def main():
         cache_hits = 0
 
         for i, (tenant, req_num, prompt) in enumerate(schedule):
-            t, cached = await ttft(c, args.url, args.model, prompt)
+            salt = f"tenant_{tenant}" if args.salt_per_tenant else None
+            t, cached = await ttft(c, args.url, args.model, prompt, cache_salt=salt)
             is_hit = cached is not None and cached > 100
 
             if is_hit:
@@ -94,6 +97,7 @@ async def main():
                 "idx": i, "tenant": tenant, "req_num": req_num,
                 "ttft_ms": round(1e3 * t, 1),
                 "cached_tokens": cached, "cache_hit": is_hit,
+                "salted": args.salt_per_tenant,
                 "tag": args.tag, "seed": args.seed,
             })
 
@@ -111,7 +115,7 @@ async def main():
         miss_ttfts = sorted(r["ttft_ms"] for r in rows if not r["cache_hit"])
 
         summary = {
-            "tag": args.tag, "seed": args.seed,
+            "tag": args.tag, "seed": args.seed, "salted": args.salt_per_tenant,
             "tenants": T, "requests_per_tenant": R,
             "total_requests": total,
             "cache_hit_rate": round(cache_hits / total, 3),

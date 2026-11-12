@@ -1,6 +1,8 @@
-# Get On My Replica — Research Progress
+# ReplicaScope — Research Progress
 
 Phase-by-phase results for the CS699 project: cache-aware routing as a cross-tenant side channel in distributed LLM serving.
+
+**Current direction:** [proposal.md](proposal.md) — ReplicaScope: a black-box placement side channel that survives correct engine salting, a cross-router audit, and a principal-scoped routing-identity defense. The RQ1–RQ5 results below are preliminary evidence for it.
 
 ## Phases
 
@@ -11,6 +13,8 @@ Phase-by-phase results for the CS699 project: cache-aware routing as a cross-ten
 | 3 | RQ3: Persistence | ✅ Complete | [rq3-persistence.md](rq3-persistence.md) |
 | 4 | RQ4: Residual leakage | ✅ Complete | [rq4-fingerprint.md](rq4-fingerprint.md) |
 | 5 | RQ5: Defense | ✅ Complete | [rq5-defense.md](rq5-defense.md) |
+| 6 | Defense prototype: salt-aware router | ✅ Complete | [defense-salt-aware-router.md](defense-salt-aware-router.md) |
+| — | Related work & positioning | ✅ Upstream history + literature search | [related-work.md](related-work.md) |
 
 ## RQ Summary
 

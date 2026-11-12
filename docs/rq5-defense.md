@@ -78,7 +78,7 @@ The 15 pp gap understates the cost at production scale:
 | `round_robin` | ✅ | ✅ | Reduced (80% vs 95%) | ✅ |
 | `--max-tree-size` tuning | Partially (after eviction) | Partially (after eviction) | Degraded | ✅ |
 | TTFT noise injection | Partially | ❌ (RQ2: placement leaks independently) | Unchanged | ✅ (server-side) |
-| **Salt-aware routing** | ✅ | ✅ | **Same as cache_aware** | ❌ (requires router change) |
+| **Salt-aware routing** | ✅ | ✅ | **Same as cache_aware** (measured: 95%) | Prototype ([patch](defense-salt-aware-router.md)) |
 
 ### The principled fix: salt-aware routing
 
@@ -93,7 +93,9 @@ This would achieve:
 - **Cross-tenant isolation** as `round_robin` (no co-location, no timing leak)
 - **Zero efficiency cost** for the privacy guarantee
 
-The implementation is minimal: the router's prefix tree key becomes `(salt, prefix_tokens)` instead of `prefix_tokens`. The SGLang router already receives `cache_salt` in the request body — it currently ignores it (as confirmed in RQ2's source-code analysis).
+The implementation is minimal: the router's prefix tree key becomes `(salt, prefix_tokens)` instead of `prefix_tokens`. On `/v1/completions`, the SGLang router already receives `cache_salt` in the request body and ignores it (RQ2's source-code analysis). On chat and `/generate`, the router drops it entirely ([defense-salt-aware-router.md](defense-salt-aware-router.md)).
+
+**Prior engineering work:** this is not a new mechanism. smg merged salt-aware cache-aware routing on 2026-09-06 ([smg#2435](https://github.com/smg-project/smg/pull/2435)), and llm-d reportedly seeds its prefix hashes with the salt. Both framed it as an efficiency fix. Our contribution is evaluating it as a security fix ([related-work.md](related-work.md)).
 
 ### Residual: public prefixes remain shared
 
@@ -110,6 +112,6 @@ A complete defense requires:
 
 2. **Small model.** Qwen2.5-0.5B has minimal miss penalty (~6 ms). Larger models would show a wider TTFT gap between policies.
 
-3. **No salt-aware router tested.** We argue for salt-aware routing based on analysis but cannot benchmark it without modifying the router. The efficiency claim (same as cache_aware) follows from the routing algorithm but has not been measured.
+3. ~~**No salt-aware router tested.**~~ Resolved: implemented and measured in [defense-salt-aware-router.md](defense-salt-aware-router.md) (95% hit rate, co-location at chance). That run also shows the TTFT differences between policies here (≤1 ms) are within run-to-run noise for a 0.5B model; hit rate is the reliable efficiency metric at this scale.
 
 4. **Sequential requests.** Real multi-tenant traffic is concurrent. Under concurrency, cache contention and load imbalance effects may change the relative costs of different routing policies.

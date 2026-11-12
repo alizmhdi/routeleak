@@ -57,8 +57,14 @@ done
 scripts/stop.sh router
 if ss -ltnH "sport = :30000" | grep -q .; then echo "FAILED: :30000 still in use"; exit 1; fi
 sudo docker rm -f sglang-router >/dev/null 2>&1 || true
+# ROUTER_SO swaps in a locally built router core (see scripts/build_router.sh).
+router_mounts=()
+if [ -n "${ROUTER_SO:-}" ]; then
+  router_mounts=(-v "$(realpath "$ROUTER_SO"):/opt/sglang/lib/python3.12/site-packages/sglang_router/sglang_router_rs.abi3.so:ro")
+fi
 sudo docker run -d --name sglang-router \
   --network host \
+  "${router_mounts[@]}" \
   "$IMAGE" \
   python -m sglang_router.launch_router --host 127.0.0.1 --port 30000 \
     --policy "$POLICY" --worker-urls "${urls[@]}" ${ROUTER_EXTRA_ARGS:-} \

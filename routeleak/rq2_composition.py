@@ -37,16 +37,25 @@ def rand_doc(rng: random.Random, n_words: int) -> str:
     )
 
 
-async def ttft(client: httpx.AsyncClient, url: str, model: str, prompt: str,
-               cache_salt: str | None = None):
-    """Returns (ttft_seconds, cached_tokens)."""
-    body = {"model": model, "prompt": prompt, "max_tokens": 1, "temperature": 0,
-            "stream": True, "stream_options": {"include_usage": True}}
+async def ttft(client: httpx.AsyncClient, url: str, model: str, prefix: str,
+               suffix: str, cache_salt: str | None = None,
+               endpoint: str = "completions"):
+    """Returns (ttft_seconds, cached_tokens). On chat, prefix is the system
+    message and suffix the user message."""
+    if endpoint == "chat":
+        path = "/v1/chat/completions"
+        body = {"messages": [{"role": "system", "content": prefix},
+                             {"role": "user", "content": suffix.strip()}]}
+    else:
+        path = "/v1/completions"
+        body = {"prompt": prefix + suffix}
+    body.update(model=model, max_tokens=1, temperature=0, stream=True,
+                stream_options={"include_usage": True})
     if cache_salt is not None:
         body["cache_salt"] = cache_salt
     t0 = time.perf_counter()
     first, cached = None, None
-    async with client.stream("POST", f"{url}/v1/completions", json=body) as r:
+    async with client.stream("POST", f"{url}{path}", json=body) as r:
         r.raise_for_status()
         async for line in r.aiter_lines():
             if not line.startswith("data:") or line.strip() == "data: [DONE]":
@@ -86,8 +95,11 @@ async def main():
     ap.add_argument("--tag", default="")
     ap.add_argument("--use-salt", action="store_true",
                     help="Pass cache_salt per tenant (victim vs attacker)")
+    ap.add_argument("--endpoint", choices=["completions", "chat"],
+                    default="completions")
     ap.add_argument("--out", default="results.jsonl")
     args = ap.parse_args()
+    ep = args.endpoint
 
     rng = random.Random(args.seed)
     replicas = [f"http://127.0.0.1:{30001 + i}" for i in range(args.n_replicas)]
@@ -98,7 +110,8 @@ async def main():
     async with httpx.AsyncClient(timeout=120) as c:
         # warm up
         for _ in range(8):
-            await ttft(c, args.url, args.model, rand_doc(rng, 50))
+            await ttft(c, args.url, args.model, rand_doc(rng, 50), " warmup",
+                       endpoint=ep)
 
         for i in range(args.trials):
             # flush all caches so trials are independent
@@ -111,16 +124,16 @@ async def main():
             # 1. Victim sends the prefix through the router
             v_t, v_cached = await ttft(
                 c, args.url, args.model,
-                prefix + " Secret: " + rand_doc(rng, 5),
-                cache_salt=victim_salt)
+                prefix, " Secret: " + rand_doc(rng, 5),
+                cache_salt=victim_salt, endpoint=ep)
             await asyncio.sleep(args.gap)
 
             # 2. Attacker probes: same prefix (positive) or fresh one (negative)
             probe_prefix = prefix if positive else rand_doc(rng, args.doc_words)
             a_t, a_cached = await ttft(
                 c, args.url, args.model,
-                probe_prefix + " Guess:",
-                cache_salt=attacker_salt)
+                probe_prefix, " Guess:",
+                cache_salt=attacker_salt, endpoint=ep)
 
             # 3. Operator-side: find which replica holds each tenant's cache
             victim_replica = None
@@ -130,11 +143,11 @@ async def main():
                 a_per_rep = []
                 for u in replicas:
                     _, vc = await ttft(c, u, args.model,
-                                      prefix + " VictimProbe:",
-                                      cache_salt=victim_salt)
+                                      prefix, " VictimProbe:",
+                                      cache_salt=victim_salt, endpoint=ep)
                     _, ac = await ttft(c, u, args.model,
-                                      prefix + " AttackerProbe:",
-                                      cache_salt=attacker_salt)
+                                      prefix, " AttackerProbe:",
+                                      cache_salt=attacker_salt, endpoint=ep)
                     v_per_rep.append(vc)
                     a_per_rep.append(ac)
                 victim_replica = find_replica(v_per_rep)
@@ -146,6 +159,7 @@ async def main():
                 "ttft": a_t,
                 "cached_tokens": a_cached,
                 "use_salt": args.use_salt,
+                "endpoint": ep,
                 "victim_replica": victim_replica,
                 "attacker_replica": attacker_replica,
                 "colocated": (victim_replica is not None
@@ -170,6 +184,7 @@ async def main():
 
     summary = {
         "tag": args.tag, "seed": args.seed, "use_salt": args.use_salt,
+        "endpoint": ep,
         "auc": round(auc(pos, neg), 3),
         "pos_hit_rate": round(len(hits) / max(1, len(pos)), 3),
         "colocation_rate": round(n_colocated / max(1, n_pos_with_data), 3),
