@@ -170,6 +170,62 @@ async def send_all(c, router, endpoint, prefixes, salt, model, concurrency,
     await asyncio.gather(*(one(i, p) for i, p in enumerate(prefixes)))
 
 
+def verdict_for(vary, rate, baseline, margin=0.2):
+    """Human verdict for a co-location measurement."""
+    leak = rate > baseline + margin
+    if vary == "routing_header":
+        return ("CLIENT-CONTROLLED PLACEMENT (header pins replica, no shared prefix)"
+                if leak else "routing header not honored / not a selector")
+    if vary in ("salt", "extra_key", "lora_path", "image", "chat_template_kwargs"):
+        return (f"ROUTING KEY IGNORES {vary} (co-location survives it -> "
+                f"engine-relevant field not namespaced)"
+                if leak else f"routing key honors {vary} (co-location at chance)")
+    return ("affinity present (same requests co-locate)"
+            if leak else "no affinity / round-robin")
+
+
+async def measure(c, router, backends, endpoint="chat", vary="salt", prefixes=40,
+                  prefix_words=120, concurrency=16, attack_conc=1, model="mock",
+                  control=False, seed=0, margin=0.2):
+    """Measure co-location for a single `vary` field. Returns a result dict.
+
+    Reusable core shared by the CLI and scan_router.py so the whole framework
+    routes through one implementation.
+    """
+    rng = random.Random(seed)
+    prefs = [f"loc-trial-{i} " + rand_doc(rng, prefix_words) for i in range(prefixes)]
+    match_key = ROUTING_HEADER if vary == "routing_header" else "prompt_sha"
+
+    await reset(c, backends)
+    await send_all(c, router, endpoint, prefs, "tenant_victim", model, concurrency,
+                   vary, "victim")
+    vmap = await read_audit(c, backends, match_key)
+    await reset(c, backends)
+    if vary == "routing_header":
+        atk = [f"attacker-fresh-{i} " + rand_doc(rng, prefix_words) for i in range(prefixes)]
+    elif control:
+        atk = [f"control-fresh-{i} " + rand_doc(rng, prefix_words) for i in range(prefixes)]
+    else:
+        atk = prefs
+    await send_all(c, router, endpoint, atk, "tenant_attacker", model,
+                   attack_conc or concurrency, vary, "attacker")
+    amap = await read_audit(c, backends, match_key)
+
+    shared = [s for s in vmap if s in amap]
+    coloc = [s for s in shared if vmap[s] == amap[s]]
+    dist = collections.Counter(vmap.values())
+    total = sum(dist.values())
+    baseline = sum((n / total) ** 2 for n in dist.values()) if total else float("nan")
+    rate = len(coloc) / len(shared) if shared else float("nan")
+    return {
+        "vary": vary, "endpoint": endpoint, "measured": len(shared), "prefixes": prefixes,
+        "replica_spread": dict(dist), "replicas_used": len(dist),
+        "co_location_rate": round(rate, 3), "baseline": round(baseline, 3),
+        "leak": bool(rate > baseline + margin),
+        "verdict": verdict_for(vary, rate, baseline, margin),
+    }
+
+
 async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--router", required=True)
@@ -194,58 +250,17 @@ async def main():
                          "(co-location should fall to baseline)")
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
-    attack_conc = a.attack_concurrency or a.concurrency
     backends = a.backends.split(",")
-    rng = random.Random(a.seed)
-    prefixes = [f"loc-trial-{i} " + rand_doc(rng, a.prefix_words)
-                for i in range(a.prefixes)]
-    # match identity: same prefix normally; the routing header when prefixes differ.
-    match_key = ROUTING_HEADER if a.vary == "routing_header" else "prompt_sha"
-
     async with httpx.AsyncClient() as c:
-        await reset(c, backends)
-        await send_all(c, a.router, a.endpoint, prefixes, "tenant_victim",
-                       a.model, a.concurrency, a.vary, "victim")
-        vmap = await read_audit(c, backends, match_key)
-        await reset(c, backends)
-        if a.vary == "routing_header":
-            # distinct prefixes: the ONLY thing shared is the routing header value.
-            attack_prefixes = [f"attacker-fresh-{i} " + rand_doc(rng, a.prefix_words)
-                               for i in range(a.prefixes)]
-        elif a.control:
-            attack_prefixes = [f"control-fresh-{i} " + rand_doc(rng, a.prefix_words)
-                               for i in range(a.prefixes)]
-        else:
-            attack_prefixes = prefixes
-        await send_all(c, a.router, a.endpoint, attack_prefixes, "tenant_attacker",
-                       a.model, attack_conc, a.vary, "attacker")
-        amap = await read_audit(c, backends, match_key)
-
-    shared = [s for s in vmap if s in amap]
-    coloc = [s for s in shared if vmap[s] == amap[s]]
-    dist = collections.Counter(vmap.values())
-    total = sum(dist.values())
-    baseline = sum((n / total) ** 2 for n in dist.values()) if total else float("nan")
-    rate = len(coloc) / len(shared) if shared else float("nan")
-
+        r = await measure(c, a.router, backends, a.endpoint, a.vary, a.prefixes,
+                          a.prefix_words, a.concurrency, a.attack_concurrency, a.model,
+                          a.control, a.seed)
     print(f"router={a.router} endpoint={a.endpoint} vary={a.vary}")
-    print(f"  requests measured: {len(shared)}/{a.prefixes}")
-    print(f"  victim replica spread: {dict(dist)}  (replicas used: {len(dist)})")
-    print(f"  CO-LOCATION RATE (attacker lands on victim's replica): "
-          f"{rate:.2f}")
-    print(f"  random-routing baseline: {baseline:.2f}")
-    if a.vary == "routing_header":
-        verdict = ("CLIENT-CONTROLLED PLACEMENT CONFIRMED (header pins replica, no shared prefix)"
-                   if rate > baseline + 0.2 else "routing header not honored / not a selector")
-    elif a.vary in ("salt", "extra_key", "lora_path", "image", "chat_template_kwargs"):
-        verdict = (f"ROUTING KEY IGNORES {a.vary} (co-location survives it -> "
-                   f"engine-relevant field not namespaced)"
-                   if rate > baseline + 0.2 else
-                   f"routing key honors {a.vary} (co-location at chance)")
-    else:  # none
-        verdict = ("affinity present (same requests co-locate)"
-                   if rate > baseline + 0.2 else "no affinity / round-robin")
-    print(f"  -> {verdict}")
+    print(f"  requests measured: {r['measured']}/{r['prefixes']}")
+    print(f"  victim replica spread: {r['replica_spread']}  (replicas used: {r['replicas_used']})")
+    print(f"  CO-LOCATION RATE (attacker lands on victim's replica): {r['co_location_rate']:.2f}")
+    print(f"  random-routing baseline: {r['baseline']:.2f}")
+    print(f"  -> {r['verdict']}")
 
 
 if __name__ == "__main__":

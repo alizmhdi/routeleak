@@ -1,0 +1,613 @@
+{
+ "router": "litellm-simple-shuffle",
+ "url": "http://127.0.0.1:9203",
+ "endpoint": "chat",
+ "fidelity": {
+  "router": "litellm-simple-shuffle",
+  "url": "http://127.0.0.1:9203",
+  "fidelity": {
+   "chat_full": {
+    "path": "/v1/chat/completions",
+    "status": 200,
+    "latency_s": 0.228,
+    "reached_backend": true,
+    "backend_path": "/v1/chat/completions",
+    "dropped": [
+     "messages[2].content",
+     "user",
+     "stream",
+     "metadata",
+     "priority"
+    ],
+    "changed": [],
+    "injected": [],
+    "headers_forwarded": [
+     "Authorization"
+    ],
+    "headers_stripped": [
+     "Cookie",
+     "OpenAI-Organization",
+     "X-Custom-Header",
+     "X-Request-Id",
+     "X-Tenant-Id",
+     "traceparent"
+    ],
+    "headers_added": {
+     "x-stainless-lang": "python",
+     "x-stainless-package-version": "3.49.0",
+     "x-stainless-os": "Linux",
+     "x-stainless-arch": "x64",
+     "x-stainless-runtime": "CPython",
+     "x-stainless-runtime-version": "3.12.3",
+     "x-stainless-async": "async:asyncio",
+     "x-stainless-raw-response": "true",
+     "x-stainless-retry-count": "0",
+     "x-stainless-read-timeout": "6000.0"
+    },
+    "credential_leak": [],
+    "fanout": 1
+   },
+   "chat_minimal": {
+    "path": "/v1/chat/completions",
+    "status": 400,
+    "latency_s": 0.023,
+    "reached_backend": false,
+    "response": "{\"error\":{\"message\":\"/chat/completions: Invalid model name passed in model=custom-model-name. Call `/v1/models` to view available models for your key.\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":\"400\",\"provider_specific_fields\":{\"error\":\"/chat/completions: Invalid model name passed in model="
+   },
+   "chat_stream": {
+    "path": "/v1/chat/completions",
+    "status": 200,
+    "latency_s": 0.268,
+    "reached_backend": true,
+    "backend_path": "/v1/chat/completions",
+    "dropped": [],
+    "changed": [],
+    "injected": [],
+    "headers_forwarded": [
+     "Authorization"
+    ],
+    "headers_stripped": [
+     "Cookie",
+     "OpenAI-Organization",
+     "X-Custom-Header",
+     "X-Request-Id",
+     "X-Tenant-Id",
+     "traceparent"
+    ],
+    "headers_added": {
+     "x-stainless-lang": "python",
+     "x-stainless-package-version": "3.49.0",
+     "x-stainless-os": "Linux",
+     "x-stainless-arch": "x64",
+     "x-stainless-runtime": "CPython",
+     "x-stainless-runtime-version": "3.12.3",
+     "x-stainless-async": "async:asyncio",
+     "x-stainless-raw-response": "true",
+     "x-stainless-retry-count": "0",
+     "x-stainless-read-timeout": "6000.0"
+    },
+    "credential_leak": [],
+    "fanout": 1
+   },
+   "completions_full": {
+    "path": "/v1/completions",
+    "status": 200,
+    "latency_s": 0.189,
+    "reached_backend": true,
+    "backend_path": "/v1/completions",
+    "dropped": [
+     "priority"
+    ],
+    "changed": [],
+    "injected": [],
+    "headers_forwarded": [
+     "Authorization"
+    ],
+    "headers_stripped": [
+     "Cookie",
+     "OpenAI-Organization",
+     "X-Custom-Header",
+     "X-Request-Id",
+     "X-Tenant-Id",
+     "traceparent"
+    ],
+    "headers_added": {
+     "x-stainless-lang": "python",
+     "x-stainless-package-version": "3.49.0",
+     "x-stainless-os": "Linux",
+     "x-stainless-arch": "x64",
+     "x-stainless-runtime": "CPython",
+     "x-stainless-runtime-version": "3.12.3",
+     "x-stainless-async": "async:asyncio",
+     "x-stainless-raw-response": "true",
+     "x-stainless-retry-count": "0",
+     "x-stainless-read-timeout": "6000.0"
+    },
+    "credential_leak": [],
+    "fanout": 1
+   },
+   "completions_minimal": {
+    "path": "/v1/completions",
+    "status": 400,
+    "latency_s": 0.009,
+    "reached_backend": false,
+    "response": "{\"error\":{\"message\":\"400: {'error': '/completions: Invalid model name passed in model=custom-model-name. Call `/v1/models` to view available models for your key.'}\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":\"400\"}}"
+   },
+   "completions_token_ids": {
+    "path": "/v1/completions",
+    "status": 200,
+    "latency_s": 0.172,
+    "reached_backend": true,
+    "backend_path": "/v1/completions",
+    "dropped": [],
+    "changed": [],
+    "injected": [],
+    "headers_forwarded": [
+     "Authorization"
+    ],
+    "headers_stripped": [
+     "Cookie",
+     "OpenAI-Organization",
+     "X-Custom-Header",
+     "X-Request-Id",
+     "X-Tenant-Id",
+     "traceparent"
+    ],
+    "headers_added": {
+     "x-stainless-lang": "python",
+     "x-stainless-package-version": "3.49.0",
+     "x-stainless-os": "Linux",
+     "x-stainless-arch": "x64",
+     "x-stainless-runtime": "CPython",
+     "x-stainless-runtime-version": "3.12.3",
+     "x-stainless-async": "async:asyncio",
+     "x-stainless-raw-response": "true",
+     "x-stainless-retry-count": "0",
+     "x-stainless-read-timeout": "6000.0"
+    },
+    "credential_leak": [],
+    "fanout": 1
+   },
+   "generate_full": {
+    "path": "/generate",
+    "status": 404,
+    "latency_s": 0.249,
+    "reached_backend": false,
+    "response": "{\"detail\":\"Not Found\"}"
+   },
+   "embeddings_full": {
+    "path": "/v1/embeddings",
+    "status": 200,
+    "latency_s": 0.17,
+    "reached_backend": true,
+    "backend_path": "/v1/embeddings",
+    "dropped": [
+     "dimensions"
+    ],
+    "changed": [],
+    "injected": [],
+    "headers_forwarded": [
+     "Authorization"
+    ],
+    "headers_stripped": [
+     "Cookie",
+     "OpenAI-Organization",
+     "X-Custom-Header",
+     "X-Request-Id",
+     "X-Tenant-Id",
+     "traceparent"
+    ],
+    "headers_added": {
+     "x-stainless-lang": "python",
+     "x-stainless-package-version": "3.49.0",
+     "x-stainless-os": "Linux",
+     "x-stainless-arch": "x64",
+     "x-stainless-runtime": "CPython",
+     "x-stainless-runtime-version": "3.12.3",
+     "x-stainless-async": "async:asyncio",
+     "x-stainless-raw-response": "true",
+     "x-stainless-retry-count": "0",
+     "x-stainless-read-timeout": "6000.0"
+    },
+    "credential_leak": [],
+    "fanout": 1
+   },
+   "responses_full": {
+    "path": "/v1/responses",
+    "status": 500,
+    "latency_s": 0.202,
+    "reached_backend": true,
+    "backend_path": "/v1/responses",
+    "dropped": [
+     "cache_salt",
+     "x_unknown_field"
+    ],
+    "changed": [
+     {
+      "field": "max_output_tokens",
+      "sent": 5,
+      "received": 16
+     }
+    ],
+    "injected": [],
+    "headers_forwarded": [
+     "Authorization"
+    ],
+    "headers_stripped": [
+     "Cookie",
+     "OpenAI-Organization",
+     "X-Custom-Header",
+     "X-Request-Id",
+     "X-Tenant-Id",
+     "traceparent"
+    ],
+    "headers_added": {},
+    "credential_leak": [],
+    "fanout": 1
+   }
+  },
+  "robust": {
+   "invalid_json": {
+    "path": "/v1/chat/completions",
+    "status": 400,
+    "latency_s": 0.009,
+    "forwarded_to_backend": false,
+    "router_alive_after": true,
+    "response": "{\"error\":{\"message\":\"Invalid JSON payload: unexpected end of data: line 1 column 70 (char 69)\",\"type\":\"invalid_request_error\",\"param\":\"request_body\",\"code\":\"400\"}}"
+   },
+   "messages_is_string": {
+    "path": "/v1/chat/completions",
+    "status": 400,
+    "latency_s": 0.046,
+    "forwarded_to_backend": false,
+    "router_alive_after": true,
+    "response": "{\"error\":{\"message\":\"Invalid request format: litellm.APIConnectionError: APIConnectionError: OpenAIException - 'str' object has no attribute 'get'\\n\\nLiteLLM: model group 'mock' failed with the error "
+   },
+   "messages_empty": {
+    "path": "/v1/chat/completions",
+    "status": 200,
+    "latency_s": 0.171,
+    "forwarded_to_backend": false,
+    "router_alive_after": true,
+    "response": "{\"id\":\"mock-0\",\"created\":1794483151,\"model\":\"mock\",\"object\":\"chat.completion\",\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"content\":\"ok\",\"role\":\"assistant\"},\"provider_specific_fields\":{}}]"
+   },
+   "missing_model": {
+    "path": "/v1/chat/completions",
+    "status": 400,
+    "latency_s": 0.01,
+    "forwarded_to_backend": false,
+    "router_alive_after": true,
+    "response": "{\"error\":{\"message\":\"/chat/completions: Invalid model name passed in model=None. Call `/v1/models` to view available models for your key.\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":\"400\",\"pro"
+   },
+   "prompt_batch_token_ids": {
+    "path": "/v1/completions",
+    "status": 200,
+    "latency_s": 0.17,
+    "forwarded_to_backend": true,
+    "router_alive_after": true,
+    "response": "{\"id\":\"mock-0\",\"object\":\"text_completion\",\"created\":1794483152,\"model\":\"mock\",\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"text\":\"ok\",\"logprobs\":null}],\"usage\":{\"completion_tokens\":1,\"prompt_tokens\":"
+   },
+   "prompt_empty_list": {
+    "path": "/v1/completions",
+    "status": 500,
+    "latency_s": 0.041,
+    "forwarded_to_backend": false,
+    "router_alive_after": true,
+    "response": "{\"error\":{\"message\":\"litellm.APIConnectionError: APIConnectionError: OpenAIException - Unmapped prompt format. Your prompt is neither a list of strings nor a string. prompt=[]. File an issue - https:/"
+   },
+   "prompt_batch_strings": {
+    "path": "/v1/completions",
+    "status": 200,
+    "latency_s": 0.168,
+    "forwarded_to_backend": true,
+    "router_alive_after": true,
+    "response": "{\"id\":\"mock-0\",\"object\":\"text_completion\",\"created\":1794483153,\"model\":\"mock\",\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"text\":\"ok\",\"logprobs\":null}],\"usage\":{\"completion_tokens\":1,\"prompt_tokens\":"
+   },
+   "image_content_part": {
+    "path": "/v1/chat/completions",
+    "status": 200,
+    "latency_s": 0.171,
+    "forwarded_to_backend": true,
+    "router_alive_after": true,
+    "response": "{\"id\":\"mock-0\",\"created\":1794483154,\"model\":\"mock\",\"object\":\"chat.completion\",\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"content\":\"ok\",\"role\":\"assistant\"},\"provider_specific_fields\":{}}]"
+   },
+   "temperature_string": {
+    "path": "/v1/chat/completions",
+    "status": 200,
+    "latency_s": 0.17,
+    "forwarded_to_backend": true,
+    "router_alive_after": true,
+    "response": "{\"id\":\"mock-0\",\"created\":1794483154,\"model\":\"mock\",\"object\":\"chat.completion\",\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"content\":\"ok\",\"role\":\"assistant\"},\"provider_specific_fields\":{}}]"
+   },
+   "max_tokens_negative": {
+    "path": "/v1/chat/completions",
+    "status": 200,
+    "latency_s": 0.17,
+    "forwarded_to_backend": true,
+    "router_alive_after": true,
+    "response": "{\"id\":\"mock-0\",\"created\":1794483155,\"model\":\"mock\",\"object\":\"chat.completion\",\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"content\":\"ok\",\"role\":\"assistant\"},\"provider_specific_fields\":{}}]"
+   },
+   "temperature_null": {
+    "path": "/v1/chat/completions",
+    "status": 200,
+    "latency_s": 0.171,
+    "forwarded_to_backend": true,
+    "router_alive_after": true,
+    "response": "{\"id\":\"mock-0\",\"created\":1794483155,\"model\":\"mock\",\"object\":\"chat.completion\",\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"content\":\"ok\",\"role\":\"assistant\"},\"provider_specific_fields\":{}}]"
+   },
+   "non_utf8_body": {
+    "path": "/v1/chat/completions",
+    "status": 400,
+    "latency_s": 0.013,
+    "forwarded_to_backend": false,
+    "router_alive_after": true,
+    "response": "{\"error\":{\"message\":\"/chat/completions: Missing required parameter: 'messages'.\",\"type\":\"invalid_request_error\",\"param\":\"messages\",\"code\":\"400\"}}"
+   },
+   "lone_surrogate": {
+    "path": "/v1/chat/completions",
+    "status": 400,
+    "latency_s": 0.007,
+    "forwarded_to_backend": false,
+    "router_alive_after": true,
+    "response": "{\"error\":{\"message\":\"Invalid JSON payload: no low surrogate in string: line 1 column 67 (char 66)\",\"type\":\"invalid_request_error\",\"param\":\"request_body\",\"code\":\"400\"}}"
+   },
+   "deep_nesting": {
+    "path": "/v1/chat/completions",
+    "status": 200,
+    "latency_s": 0.172,
+    "forwarded_to_backend": true,
+    "router_alive_after": true,
+    "response": "{\"id\":\"mock-0\",\"created\":1794483157,\"model\":\"mock\",\"object\":\"chat.completion\",\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"content\":\"ok\",\"role\":\"assistant\"},\"provider_specific_fields\":{}}]"
+   },
+   "content_type_text": {
+    "path": "/v1/chat/completions",
+    "status": 200,
+    "latency_s": 0.172,
+    "forwarded_to_backend": true,
+    "router_alive_after": true,
+    "response": "{\"id\":\"mock-0\",\"created\":1794483157,\"model\":\"mock\",\"object\":\"chat.completion\",\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"content\":\"ok\",\"role\":\"assistant\"},\"provider_specific_fields\":{}}]"
+   },
+   "large_prompt_4mb": {
+    "path": "/v1/chat/completions",
+    "status": 200,
+    "latency_s": 0.234,
+    "forwarded_to_backend": true,
+    "router_alive_after": true,
+    "response": "{\"id\":\"mock-0\",\"created\":1794483158,\"model\":\"mock\",\"object\":\"chat.completion\",\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"content\":\"ok\",\"role\":\"assistant\"},\"provider_specific_fields\":{}}]"
+   },
+   "generate_input_ids": {
+    "path": "/generate",
+    "status": 404,
+    "latency_s": 0.006,
+    "forwarded_to_backend": false,
+    "router_alive_after": true,
+    "response": "{\"detail\":\"Not Found\"}"
+   },
+   "generate_text_batch": {
+    "path": "/generate",
+    "status": 404,
+    "latency_s": 0.007,
+    "forwarded_to_backend": false,
+    "router_alive_after": true,
+    "response": "{\"detail\":\"Not Found\"}"
+   },
+   "top_level_array": {
+    "path": "/v1/chat/completions",
+    "status": 400,
+    "latency_s": 0.008,
+    "forwarded_to_backend": false,
+    "router_alive_after": true,
+    "response": "{\"error\":{\"message\":\"Invalid JSON payload: expected an object\",\"type\":\"invalid_request_error\",\"param\":\"request_body\",\"code\":\"400\"}}"
+   },
+   "unknown_role": {
+    "path": "/v1/chat/completions",
+    "status": 200,
+    "latency_s": 0.171,
+    "forwarded_to_backend": true,
+    "router_alive_after": true,
+    "response": "{\"id\":\"mock-0\",\"created\":1794483160,\"model\":\"mock\",\"object\":\"chat.completion\",\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"content\":\"ok\",\"role\":\"assistant\"},\"provider_specific_fields\":{}}]"
+   },
+   "duplicate_salt_keys": {
+    "path": "/v1/chat/completions",
+    "status": 200,
+    "latency_s": 0.171,
+    "forwarded_to_backend": true,
+    "router_alive_after": true,
+    "response": "{\"id\":\"mock-0\",\"created\":1794483160,\"model\":\"mock\",\"object\":\"chat.completion\",\"choices\":[{\"finish_reason\":\"stop\",\"index\":0,\"message\":{\"content\":\"ok\",\"role\":\"assistant\"},\"provider_specific_fields\":{}}]",
+    "desync": {
+     "key": "cache_salt",
+     "client_sent": [
+      "FIRST",
+      "SECOND"
+     ],
+     "backend_raw_values": [
+      "SECOND"
+     ],
+     "backend_parsed_value": "SECOND",
+     "collapsed_by_router": true,
+     "both_forwarded": false
+    },
+    "backend_raw_head": "{\"model\":\"mock\",\"messages\":[{\"role\":\"user\",\"content\":\"MK-e25d839b\"}],\"cache_salt\":\"SECOND\"}"
+   },
+   "duplicate_model_keys": {
+    "path": "/v1/chat/completions",
+    "status": 400,
+    "latency_s": 0.011,
+    "forwarded_to_backend": false,
+    "router_alive_after": true,
+    "response": "{\"error\":{\"message\":\"/chat/completions: Invalid model name passed in model=other-model. Call `/v1/models` to view available models for your key.\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":\"40"
+   }
+  },
+  "control_headers": {
+   "status": 200,
+   "reached_backend": true,
+   "forwarded_to_backend": [],
+   "notes": {}
+  }
+ },
+ "co_location": {
+  "none": {
+   "vary": "none",
+   "endpoint": "chat",
+   "measured": 30,
+   "prefixes": 30,
+   "replica_spread": {
+    "pod1": 11,
+    "pod2": 19
+   },
+   "replicas_used": 2,
+   "co_location_rate": 0.7,
+   "baseline": 0.536,
+   "leak": false,
+   "verdict": "no affinity / round-robin"
+  },
+  "salt": {
+   "vary": "salt",
+   "endpoint": "chat",
+   "measured": 30,
+   "prefixes": 30,
+   "replica_spread": {
+    "pod1": 10,
+    "pod2": 20
+   },
+   "replicas_used": 2,
+   "co_location_rate": 0.467,
+   "baseline": 0.556,
+   "leak": false,
+   "verdict": "routing key honors salt (co-location at chance)"
+  },
+  "extra_key": {
+   "vary": "extra_key",
+   "endpoint": "chat",
+   "measured": 30,
+   "prefixes": 30,
+   "replica_spread": {
+    "pod1": 17,
+    "pod2": 13
+   },
+   "replicas_used": 2,
+   "co_location_rate": 0.5,
+   "baseline": 0.509,
+   "leak": false,
+   "verdict": "routing key honors extra_key (co-location at chance)"
+  },
+  "lora_path": {
+   "vary": "lora_path",
+   "endpoint": "chat",
+   "measured": 30,
+   "prefixes": 30,
+   "replica_spread": {
+    "pod1": 19,
+    "pod2": 11
+   },
+   "replicas_used": 2,
+   "co_location_rate": 0.567,
+   "baseline": 0.536,
+   "leak": false,
+   "verdict": "routing key honors lora_path (co-location at chance)"
+  },
+  "image": {
+   "vary": "image",
+   "endpoint": "chat",
+   "measured": 30,
+   "prefixes": 30,
+   "replica_spread": {
+    "pod1": 14,
+    "pod2": 16
+   },
+   "replicas_used": 2,
+   "co_location_rate": 0.467,
+   "baseline": 0.502,
+   "leak": false,
+   "verdict": "routing key honors image (co-location at chance)"
+  },
+  "chat_template_kwargs": {
+   "vary": "chat_template_kwargs",
+   "endpoint": "chat",
+   "measured": 30,
+   "prefixes": 30,
+   "replica_spread": {
+    "pod1": 15,
+    "pod2": 15
+   },
+   "replicas_used": 2,
+   "co_location_rate": 0.5,
+   "baseline": 0.5,
+   "leak": false,
+   "verdict": "routing key honors chat_template_kwargs (co-location at chance)"
+  },
+  "routing_header": {
+   "vary": "routing_header",
+   "endpoint": "chat",
+   "measured": 0,
+   "prefixes": 30,
+   "replica_spread": {},
+   "replicas_used": 0,
+   "co_location_rate": NaN,
+   "baseline": NaN,
+   "leak": false,
+   "verdict": "routing header not honored / not a selector"
+  }
+ },
+ "verdict": {
+  "salt_drop": {
+   "present": true,
+   "endpoints": [
+    "/v1/responses"
+   ]
+  },
+  "extra_key_drop": {
+   "present": false,
+   "endpoints": []
+  },
+  "credential_leak": {
+   "present": false,
+   "headers": []
+  },
+  "control_header_inj": {
+   "present": false,
+   "headers": []
+  },
+  "desync": {
+   "present": false,
+   "both_forwarded": false,
+   "collapsed_by_router": true,
+   "engine_keeps": "SECOND"
+  },
+  "router_crash": {
+   "present": false,
+   "cases": []
+  },
+  "coloc:salt": {
+   "present": false,
+   "rate": 0.467,
+   "baseline": 0.556
+  },
+  "coloc:extra_key": {
+   "present": false,
+   "rate": 0.5,
+   "baseline": 0.509
+  },
+  "coloc:lora_path": {
+   "present": false,
+   "rate": 0.567,
+   "baseline": 0.536
+  },
+  "coloc:image": {
+   "present": false,
+   "rate": 0.467,
+   "baseline": 0.502
+  },
+  "coloc:chat_template_kwargs": {
+   "present": false,
+   "rate": 0.5,
+   "baseline": 0.5
+  },
+  "coloc:routing_header": {
+   "present": false,
+   "rate": NaN,
+   "baseline": NaN
+  },
+  "_affinity_control_none": 0.7
+ }
+}

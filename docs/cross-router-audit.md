@@ -1,9 +1,9 @@
 # Cross-Router Audit — Placement Side Channel & Salt Handling Across LLM Routers
 
-**Status:** ✅ Complete (first pass)
+**Status:** ✅ Complete — pass 1 (salt/co-location, §1–8) · pass 2 (bug classes surviving correct salting + fix, §9) · pass 3 (reusable scanner across routers + real-job validation, §10)
 **Date:** 2026-11-12
-**Testbed:** sgpu8 (sgpu9 was down), 2× L40S 46 GB, driver 570 / CUDA 12.8
-**Scripts:** `routeleak/full_attack.py`, `routeleak/location_attack.py`, `aibrix/mock_backend.py`, `routeleak/test_rayserve_salt.py`
+**Testbed:** sgpu8 / sgpu7, 2× L40S 46 GB, driver 570 / CUDA 12.8
+**Scripts:** `routeleak/scan_router.py` (unified), `routeleak/fidelity_audit.py`, `routeleak/location_attack.py`, `routeleak/full_attack.py`, `aibrix/mock_backend.py`, `scripts/scan_router.sh`, `scripts/real_attack.sh`
 
 Extends the single-system ReplicaScope results (RQ1–RQ5 on SGLang) into a **cross-router audit**: do other cache-aware routers (a) drop the per-tenant `cache_salt` isolation field, and (b) co-locate tenants by prefix so the placement side channel survives correct salting? Four routing stacks were tested, plus an end-to-end black-box attack on real engines.
 
@@ -235,6 +235,107 @@ to the Responses/Embeddings structs; and reject duplicate top-level JSON keys.
 
 ---
 
+## 10. Third pass — a reusable scanner across routers + real-job validation
+
+Pass 2 proved the bug classes on one router (`sglang-router`) and one emulated
+salt-aware router. This pass turns the probes into a **single router-agnostic
+scanner** and runs it across *different* real routers — plus an end-to-end timing
+attack through two routers on **real vLLM engines**.
+
+### 10.1 The scanner (`routeleak/scan_router.py`)
+
+One entry point points the whole framework at any router sitting in front of the
+recording mock backends and emits a **per-bug-class verdict matrix**. It composes
+the two probes — `fidelity_audit.run_audit` (now importable, returns a dict) and
+`location_attack.measure` (one reusable core for every `--vary` field) — and
+collapses their raw output into seven bug classes: `salt_drop`, `extra_key_drop`,
+`credential_leak`, `control_header_inj`, `desync`, `router_crash`, and
+`coloc:<field>`. `routeleak/scan_matrix.py` renders several scan JSONs into a
+cross-router table; `scripts/scan_router.sh <sglang|vllm|litellm>` does
+launch→scan→teardown GPU-free.
+
+Two framework-correctness bugs were found and fixed while generalizing:
+
+- **`router_crash` false-positive.** The liveness check treated any non-2xx `/health`
+  as "router dead," so every robustness case was flagged VULNERABLE against routers
+  that answer health differently (litellm). `alive()` now counts *any* HTTP response
+  as alive — only a connection failure is a crash.
+- **`credential_leak` false-positive.** The detector flagged on header *name*, so a
+  proxy that re-authenticates (litellm swaps in its own backend key) looked like a
+  leak. It now flags only when the backend receives the **client's exact secret
+  value** — so litellm correctly reads `ok` while verbatim-forwarders stay VULN.
+
+### 10.2 Cross-router verdict matrix (mock backends, sgpu7)
+
+`scan_router.py` across three structurally different routers — a cache-aware Rust
+router (`sglang-router`), a cache-aware Rust router that keys on real-engine KV
+events (`vllm-router`), and a non-cache-aware Python proxy (`litellm`,
+`simple-shuffle`, included as a **negative control**):
+
+| bug class | litellm `simple-shuffle` | sglang-router `cache_aware` | vllm-router `cache_aware` |
+|---|---|---|---|
+| `salt_drop` | **VULN** (`/responses`) | **VULN** | **VULN** |
+| `extra_key_drop` | ok | **VULN** | **VULN** |
+| `credential_leak` | ok | **VULN** (`Authorization`) | **VULN** |
+| `control_header_inj` | ok | **VULN** | ok |
+| `desync` | ok | ok | ok |
+| `router_crash` | ok | ok | ok |
+| `coloc:salt` | ok (0.47) | **VULN (1.00)** | n/a\* |
+| `coloc:extra_key` | ok (0.50) | **VULN (1.00)** | n/a\* |
+| `coloc:lora_path` | ok (0.57) | **VULN (1.00)** | n/a\* |
+| `coloc:image` | ok (0.47) | **VULN (1.00)** | n/a\* |
+| `coloc:chat_template_kwargs` | ok (0.50) | **VULN (1.00)** | n/a\* |
+| `coloc:routing_header` | ok | ok (0.50) | n/a\* |
+| *affinity control (`vary=none`)* | 0.70 | 1.00 | 0.90\* |
+
+- **litellm is the clean negative control.** As a non-cache-aware proxy it has **no
+  placement channel** — every `coloc:*` sits at the random baseline (≈0.5). It still
+  **drops `cache_salt` on `/v1/responses`** and still has an affinity floor only
+  because `simple-shuffle` is random, not prefix-aware. This is the expected shape: a
+  router with no cache affinity has no co-location bug, confirming the probe is
+  measuring placement and not an artifact.
+- **sglang-router is fully vulnerable**, per-field, exactly as §9.2 found — now from
+  the single unified scanner.
+- **\*vllm-router co-location is inconclusive on mocks.** Its `cache_aware` policy
+  routes on KV-cache state *reported by real engines*; mocks don't emit those events,
+  so it degenerates to load-based routing and sticks to one pod (affinity control
+  0.90, all-to-one-pod). Its co-location is instead proven on **real engines** below.
+
+### 10.3 Real-job validation — end-to-end attack through two routers
+
+`scripts/real_attack.sh <sglang|vllm> <policy>` launches each router in front of **two
+live vLLM engines** (Qwen2.5-1.5B-Instruct, 2× L40S on sgpu7, ports 8001/8002) and
+runs the black-box K-way prefix-fingerprinting attack (`routeleak/full_attack.py`,
+attacker sees only its own TTFT). K=12 candidates, 60 trials, no salt:
+
+| Router | Policy | Top-1 accuracy | Victim mean rank (0=fastest) | Warm vs cold TTFT |
+|---|---|---|---|---|
+| **vllm-router 0.1.17** | `cache_aware` | **1.00** | 0 | 29.9 ms vs 62.9 ms |
+| vllm-router 0.1.17 | `round_robin` (control) | 0.55 | 2.17 | 21.6 ms vs 53.5 ms |
+| **sglang-router 0.3.2** | `cache_aware` | **1.00** | 0 | 21.0 ms vs 54.2 ms |
+| sglang-router 0.3.2 | `round_robin` (control) | 0.60 | 2.67 | 21.5 ms vs 53.6 ms |
+| *chance (K=12)* | — | 0.083 | — | — |
+
+Both cache-aware routers make the victim's secret prefix the **single fastest probe in
+every trial** (12-way); the `round_robin` control collapses to ≈1/N (N=2 → ~0.55), and
+chance is 0.083. This confirms the timing channel end-to-end on real hardware through
+**two different production routers**, and closes the vllm-router co-location gap from
+§10.2 (the 100% attack is impossible without co-location).
+
+### 10.4 Takeaways
+
+1. **The bug classes generalize.** salt-drop and credential-forwarding appear on
+   routers of different languages and designs; co-location appears on every
+   *cache-aware* router and vanishes on a non-cache-aware one — a scanner result, not
+   a hand-built demo.
+2. **The negative control validates the method** — litellm's all-`ok` co-location row
+   shows the probe isn't an artifact of the harness.
+3. **Mocks suffice for routers with their own routing state** (sglang-router) but
+   **real engines are required for engine-state routers** (vllm-router); the framework
+   now carries both paths (`scan_router.sh` for mocks, `real_attack.sh` for engines).
+
+---
+
 ## Appendix — artifacts produced
 
 | File | Purpose |
@@ -247,5 +348,11 @@ to the Responses/Embeddings structs; and reject duplicate top-level JSON keys.
 | `routeleak/full_attack.py` | end-to-end black-box K-way fingerprinting (real engines) |
 | `routeleak/fidelity_audit.py` | differential request-fidelity + control-header/credleak/desync audit |
 | `routeleak/mock_router_buggy.py` | self-test fixture + salt-aware router emulation (`MODE=salt_aware[_fixed]`) |
+| `routeleak/scan_router.py` | **unified scanner**: one entry point → per-bug-class verdict matrix for any router |
+| `routeleak/scan_matrix.py` | render several `scan_router.py` JSONs into a cross-router comparison table |
+| `scripts/scan_router.sh` | launch `sglang`/`vllm`/`litellm` + mock backends and run the scanner (GPU-free) |
+| `scripts/real_attack.sh` | launch `sglang`/`vllm` router over 2 real vLLM engines + run `full_attack.py` |
+| `results/scan/*.json` | per-router scan outputs (sglang, vllm, litellm) |
+| `results/real_attack.jsonl` | real-engine end-to-end timing attack (both routers, cache_aware vs round_robin) |
 | `scripts/run_fidelity_suite.sh` | one-shot: launch sglang-router + mock backends, run the full suite |
 | `router-patch/smg-routing-completeness.patch` | **fix**: fold image + chat_template_kwargs into the routing key (compile + 148 tests on sgpu7) |

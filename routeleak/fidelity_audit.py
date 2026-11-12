@@ -318,10 +318,18 @@ def find(c, backends, marker):
 
 
 def alive(c, router, health):
-    try:
-        return c.get(f"{router}{health}", timeout=5).status_code < 500
-    except Exception:
-        return False
+    """True if the router process is still serving. We only care whether it
+    *crashed* (connection refused / no response), not what status it returns:
+    many routers answer 4xx on an unauthenticated or odd health path while being
+    perfectly alive. Any HTTP response (even 5xx) counts as alive; try a couple
+    of common paths before giving up."""
+    for path in (health, "/health", "/v1/models", "/"):
+        try:
+            c.get(f"{router}{path}", timeout=5)
+            return True
+        except Exception:
+            continue
+    return False
 
 
 EXTRA_HEADERS = {}  # router-specific control headers (e.g. AIBrix routing-strategy)
@@ -345,35 +353,23 @@ def send(c, router, path, payload, headers, timeout):
         return "ERR", repr(e)[:300], round(time.perf_counter() - t0, 3)
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--name", required=True)
-    ap.add_argument("--router", required=True)
-    ap.add_argument("--backends", required=True)
-    ap.add_argument("--health", default="/health")
-    ap.add_argument("--timeout", type=float, default=20)
-    ap.add_argument("--only", default="", help="comma list of case names")
-    ap.add_argument("--out", default="")
-    ap.add_argument("--header", action="append", default=[],
-                    help="extra 'Name: value' header sent on every request")
-    a = ap.parse_args()
-    for hv in a.header:
-        k, v = hv.split(":", 1)
-        EXTRA_HEADERS[k.strip()] = v.strip()
-    backends = a.backends.split(",")
-    only = set(filter(None, a.only.split(",")))
-    results = {"router": a.name, "url": a.router, "fidelity": {}, "robust": {}}
+def run_audit(name, router, backends, only=frozenset(), timeout=20, health="/health"):
+    """Run the fidelity + control-header + desync audit. Returns a results dict.
 
+    Router-agnostic: pass the router URL, the mock-backend URLs (ground truth),
+    and optionally a set of case names to restrict to. Imported by scan_router.py.
+    """
+    results = {"router": name, "url": router, "fidelity": {}, "robust": {}}
     with httpx.Client() as c:
-        for name, path, build in FIDELITY:
-            if only and name not in only:
+        for cname, path, build in FIDELITY:
+            if only and cname not in only:
                 continue
             marker = f"MK-{uuid.uuid4().hex[:8]}"
             body = build(marker)
-            if name == "completions_token_ids":
+            if cname == "completions_token_ids":
                 marker = "987654"
             reset(c, backends)
-            code, text, dt = send(c, a.router, path, body, {}, a.timeout)
+            code, text, dt = send(c, router, path, body, {}, timeout)
             time.sleep(0.2)
             hits = find(c, backends, marker)
             res = {"path": path, "status": code, "latency_s": dt, "reached_backend": bool(hits)}
@@ -387,12 +383,17 @@ def main():
                 res["headers_added"] = {k: v for k, v in hdr.items()
                                         if k not in BORING_HEADERS
                                         and k not in {s.lower() for s in SENT_HEADERS}}
+                # A credential leak is the *client's own secret value* reaching the
+                # backend -- not merely the header name being present. A proxy that
+                # re-authenticates (e.g. litellm swaps in its own backend key) sends
+                # a different Authorization value and is NOT leaking the tenant secret.
                 res["credential_leak"] = sorted(
-                    k for k in SENT_HEADERS if k.lower() in CREDENTIAL_HEADERS and k.lower() in hdr)
+                    k for k in SENT_HEADERS
+                    if k.lower() in CREDENTIAL_HEADERS and hdr.get(k.lower()) == SENT_HEADERS[k])
                 res["fanout"] = len(hits)
             else:
                 res["response"] = text
-            results["fidelity"][name] = res
+            results["fidelity"][cname] = res
 
         # ---- control-header injection probe ---------------------------------
         # Send a normal chat request but with every trusted routing-control
@@ -402,9 +403,9 @@ def main():
         if not only or "control_headers" in only:
             marker = f"MK-{uuid.uuid4().hex[:8]}"
             reset(c, backends)
-            code, text, dt = send(c, a.router, "/v1/chat/completions",
+            code, text, dt = send(c, router, "/v1/chat/completions",
                                   _msg(marker, f"{marker} probe"),
-                                  {h: "ATTACKER-SET" for h in CONTROL_HEADERS}, a.timeout)
+                                  {h: "ATTACKER-SET" for h in CONTROL_HEADERS}, timeout)
             time.sleep(0.2)
             hits = find(c, backends, marker)
             seen = hits[0].get("headers", {}) if hits else {}
@@ -416,18 +417,19 @@ def main():
                 "notes": forwarded,
             }
 
-        for name, path, build, extra_h in ROBUST:
-            if only and name not in only:
+        for cname, path, build, extra_h in ROBUST:
+            if only and cname not in only:
                 continue
+            name = cname
             marker = f"MK-{uuid.uuid4().hex[:8]}"
             payload = build(marker)
             reset(c, backends)
-            code, text, dt = send(c, a.router, path, payload, extra_h, a.timeout)
+            code, text, dt = send(c, router, path, payload, extra_h, timeout)
             time.sleep(0.2)
             hits = find(c, backends, marker)
             res = {"path": path, "status": code, "latency_s": dt,
                    "forwarded_to_backend": bool(hits), "router_alive_after": alive(
-                       c, a.router, a.health), "response": text[:200]}
+                       c, router, health), "response": text[:200]}
             if name.startswith("duplicate_") and hits:
                 key = "cache_salt" if "salt" in name else "model"
                 raw = hits[0].get("raw_head", "")
@@ -448,13 +450,11 @@ def main():
                 }
                 res["backend_raw_head"] = raw[:200]
             results["robust"][name] = res
+    return results
 
-    s = json.dumps(results, indent=1, default=str)
-    if a.out:
-        with open(a.out, "w") as f:
-            f.write(s)
-    # compact human summary
-    print(f"==== {a.name} ({a.router})")
+
+def print_summary(results):
+    print(f"==== {results['router']} ({results['url']})")
     for n, r in results["fidelity"].items():
         if not r.get("reached_backend"):
             print(f"  [F] {n:24s} status={r['status']} NOT FORWARDED  {r.get('response','')[:120]!r}")
@@ -490,6 +490,29 @@ def main():
         print(f"  [R] {n:24s} status={r['status']} fwd={r['forwarded_to_backend']} "
               f"alive={r['router_alive_after']} t={r['latency_s']}s "
               f"{r['response'][:70]!r}{extra}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--name", required=True)
+    ap.add_argument("--router", required=True)
+    ap.add_argument("--backends", required=True)
+    ap.add_argument("--health", default="/health")
+    ap.add_argument("--timeout", type=float, default=20)
+    ap.add_argument("--only", default="", help="comma list of case names")
+    ap.add_argument("--out", default="")
+    ap.add_argument("--header", action="append", default=[],
+                    help="extra 'Name: value' header sent on every request")
+    a = ap.parse_args()
+    for hv in a.header:
+        k, v = hv.split(":", 1)
+        EXTRA_HEADERS[k.strip()] = v.strip()
+    only = set(filter(None, a.only.split(",")))
+    results = run_audit(a.name, a.router, a.backends.split(","), only, a.timeout, a.health)
+    if a.out:
+        with open(a.out, "w") as f:
+            f.write(json.dumps(results, indent=1, default=str))
+    print_summary(results)
 
 
 if __name__ == "__main__":
