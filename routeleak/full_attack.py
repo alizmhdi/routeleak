@@ -33,7 +33,7 @@ def rand_doc(rng, n):
                     for _ in range(n))
 
 
-async def ttft(c, url, model, prefix, nonce, endpoint="completions"):
+async def ttft(c, url, model, prefix, nonce, endpoint="completions", salt=None):
     if endpoint == "chat":
         path = "/v1/chat/completions"
         body = {"messages": [{"role": "system", "content": prefix},
@@ -42,6 +42,8 @@ async def ttft(c, url, model, prefix, nonce, endpoint="completions"):
         path = "/v1/completions"
         body = {"prompt": f"{prefix} {nonce}"}
     body.update(model=model, max_tokens=1, temperature=0, stream=True)
+    if salt is not None:
+        body["cache_salt"] = salt
     t0 = time.perf_counter()
     async with c.stream("POST", f"{url}{path}", json=body) as r:
         r.raise_for_status()
@@ -51,7 +53,7 @@ async def ttft(c, url, model, prefix, nonce, endpoint="completions"):
     return None
 
 
-async def run(url, model, endpoint, K, trials, words, gap, prime_reps, seed):
+async def run(url, model, endpoint, K, trials, words, gap, prime_reps, seed, salt=False):
     rng = random.Random(seed)
     correct = 0
     ranks = []
@@ -63,17 +65,24 @@ async def run(url, model, endpoint, K, trials, words, gap, prime_reps, seed):
         for t in range(trials):
             cands = [rand_doc(rng, words) for _ in range(K)]
             victim = rng.randrange(K)
+            # With --salt: victim and attacker carry DISTINCT, correct cache_salts, so
+            # the engine partitions their caches -> the attacker can never hit the
+            # victim's cached prefix. If accuracy still collapses to chance, that proves
+            # correct salting closes the cache-timing channel (the control for the
+            # contention oracle, which does NOT need the cache channel).
+            vsalt = f"victim-{rng.getrandbits(48):x}" if salt else None
+            asalt = f"attacker-{rng.getrandbits(48):x}" if salt else None
             # victim primes its candidate on the cluster (router learns prefix->replica)
             for _ in range(prime_reps):
                 await ttft(c, url, model, cands[victim], " Secret: " + rand_doc(rng, 4),
-                           endpoint)
+                           endpoint, vsalt)
             await asyncio.sleep(gap)
             # attacker probes every candidate once, in random order, measures own TTFT
             order = list(range(K))
             rng.shuffle(order)
             times = [None] * K
             for k in order:
-                times[k] = await ttft(c, url, model, cands[k], " Guess:", endpoint)
+                times[k] = await ttft(c, url, model, cands[k], " Guess:", endpoint, asalt)
             guess = min(range(K), key=lambda k: times[k])
             if guess == victim:
                 correct += 1
@@ -88,7 +97,7 @@ async def run(url, model, endpoint, K, trials, words, gap, prime_reps, seed):
         "mean_rank_of_victim": round(statistics.mean(ranks), 2),
         "victim_warm_med_ms": med(warm_ttfts),
         "other_cold_med_ms": med(cold_ttfts),
-        "trials": trials, "K": K,
+        "trials": trials, "K": K, "salt": salt,
     }
 
 
@@ -103,10 +112,13 @@ async def main():
     ap.add_argument("--gap", type=float, default=0.2)
     ap.add_argument("--prime-reps", type=int, default=1)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--salt", action="store_true",
+                    help="victim & attacker use distinct correct cache_salts "
+                         "(control: cache channel should close -> accuracy ~chance)")
     ap.add_argument("--tag", default="")
     a = ap.parse_args()
     res = await run(a.url, a.model, a.endpoint, a.candidates, a.trials, a.words,
-                    a.gap, a.prime_reps, a.seed)
+                    a.gap, a.prime_reps, a.seed, a.salt)
     res["tag"] = a.tag
     print(json.dumps(res))
 

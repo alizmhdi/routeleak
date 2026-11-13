@@ -1,6 +1,6 @@
 # Cross-Router Audit — Placement Side Channel & Salt Handling Across LLM Routers
 
-**Status:** ✅ Complete — pass 1 (salt/co-location, §1–8) · pass 2 (bug classes surviving correct salting + fix, §9) · pass 3 (reusable scanner across routers + real-job validation, §10)
+**Status:** ✅ Complete — pass 1 (salt/co-location, §1–8) · pass 2 (bug classes surviving correct salting + fix, §9) · pass 3 (reusable scanner across routers + real-job validation, §10) · pass 4 (**black-box contention exploit that survives correct salting**, §11)
 **Date:** 2026-11-12
 **Testbed:** sgpu8 / sgpu7, 2× L40S 46 GB, driver 570 / CUDA 12.8
 **Scripts:** `routeleak/scan_router.py` (unified), `routeleak/fidelity_audit.py`, `routeleak/location_attack.py`, `routeleak/full_attack.py`, `aibrix/mock_backend.py`, `scripts/scan_router.sh`, `scripts/real_attack.sh`
@@ -102,7 +102,7 @@ Closed-world prefix fingerprinting through `vllm-router` over **2 real vLLM engi
 
 - **Default / no salt (what most deployments run):** fully exploitable — demonstrated 100 % fingerprinting (§5). The attacker reads the victim's prefix straight off a cache hit.
 - **SGLang chat/generate:** exploitable **even if the victim sets a salt**, because the router drops it (§3) — collapses back to the no-salt case.
-- **Salt correctly honored (Ray / vllm-router / AIBrix):** co-location still happens (§4), but the attacker gets **no cache-hit timing signal** — the salt hides it. A black-box exploit here (an anchor/contention oracle) is **not yet demonstrated**. This is the one open case.
+- **Salt correctly honored (Ray / vllm-router / AIBrix):** co-location still happens (§4), but the attacker gets **no cache-hit timing signal** — the salt hides it. ~~A black-box exploit here (an anchor/contention oracle) is not yet demonstrated. This is the one open case.~~ **Now closed (§11):** a black-box *contention* oracle exploits the surviving co-location to monitor a chosen victim's activity at **AUC 1.00** on sglang-router `cache_aware`, with the salt fully honored.
 
 ---
 
@@ -124,7 +124,7 @@ Closed-world prefix fingerprinting through `vllm-router` over **2 real vLLM engi
 | Co-location (salt-independent) | **Universal** to cache-aware routing: sglang-router 1.00, AIBrix direct, Ray/vllm confirmed. |
 | Full black-box attack | **100 %** fingerprinting (cache_aware) vs 53 % (round_robin) vs 5 % (chance), real engines, no salt. |
 
-**Bottom line:** a real, relevant, cross-router attack. Total exploit in the common no-salt config and on SGLang's buggy salt-dropping paths; the remaining open (and most novel) case is a black-box exploit when a correctly-honored salt is present — where co-location is confirmed but the extraction step is not yet proven.
+**Bottom line:** a real, relevant, cross-router attack. Total exploit in the common no-salt config and on SGLang's buggy salt-dropping paths; and — closing the formerly-open, most-novel case — a **black-box contention exploit that survives a correctly-honored salt** (§11), turning the confirmed co-location into targeted cross-tenant activity monitoring (AUC 1.00) even when the cache-timing channel is gone.
 
 ---
 
@@ -336,6 +336,86 @@ chance is 0.083. This confirms the timing channel end-to-end on real hardware th
 
 ---
 
+## 11. Fourth pass — a black-box exploit that survives CORRECT salting (contention)
+
+Passes 1–3 left one honest gap (§6, §9.2): with `cache_salt` correctly honored the
+placement channel still co-locates tenants, but the attacker gets **no cache-hit timing
+signal**, so the exploit collapsed to the no-salt / salt-dropped case. This pass closes
+that gap. The cache channel is dead under a correct salt — but a **compute-contention
+channel is not**, and co-location is exactly what makes it targetable.
+
+### 11.1 Threat model & mechanism
+
+Realistic multi-tenant setup: many tenants share a **public system prompt `P`** (a very
+common deployment) and each sets its **own per-tenant `cache_salt`** for isolation. The
+salt correctly prevents cache sharing — a probe under the attacker's salt is *always* a
+cold prefill, never a hit on the victim's cached `P`. **But** a cache-aware router keys
+replica affinity on the prefix *text* and ignores the salt, so every tenant using `P` is
+routed to the **same replica `R_P`**. The attacker, by also using `P`, is deterministically
+**co-resident** with the victim. It cannot read the victim's cache, but it shares `R_P`'s
+GPU: when the victim generates, the attacker's own 1-token probe is delayed by batch/
+compute contention → higher TTFT. The attacker thus reads the victim's **activity
+(request volume / timing)** across the tenant boundary — defeating the isolation the salt
+was supposed to provide.
+
+`routeleak/activity_oracle.py` measures this black-box (attacker sees only its own TTFT).
+Each round the victim is ACTIVE (floods `P`, victim salt) or IDLE by a coin flip; the
+attacker fires two probes under **fresh** salts (guaranteed cache misses): a **SHARED**
+probe on `P` (co-resident) and a **FRESH** probe on a brand-new prefix (router sends it to
+the idle other replica → non-co-resident, a built-in control). The oracle = can the
+attacker separate ACTIVE from IDLE from the SHARED probe alone (ROC-AUC)?
+
+### 11.2 Results (sgpu7, 2× L40S, 2 real vLLM engines, Qwen2.5-1.5B, salt honored)
+
+| Router / policy | Salted fingerprint top-1 *(cache channel)* | **SHARED AUC** *(co-resident)* | FRESH AUC *(non-co-resident)* | SHARED active vs idle TTFT |
+|---|---|---|---|---|
+| **sglang-router `cache_aware`** | 0.05 (chance 0.083) | **1.00** | 0.54 | **129 ms vs 35 ms** |
+| sglang-router `round_robin` | 0.025 | 1.00 | 1.00 | 85 ms vs 36 ms |
+| **vllm-router `cache_aware`** | 0.10 | 0.87 | 0.76 | 47 ms vs 43 ms |
+| vllm-router `round_robin` | 0.075 | 1.00 | 1.00 | 85 ms vs 35 ms |
+
+(K=12, 40 trials for the fingerprint control; 60 rounds for the oracle. `cache_hit_on_
+shared_idle=false` in every run — idle SHARED and FRESH TTFTs match, confirming the salt
+blocks cache sharing and the SHARED signal is purely contention.)
+
+### 11.3 What this shows
+
+1. **Correct salting kills the cache channel.** The salted fingerprinting attack drops to
+   2.5–10% ≈ chance (8.3%) on every router/policy — the §5 100% attack is gone. The
+   defense works *for the cache-content channel*.
+2. **The contention channel survives it.** On **sglang-router `cache_aware` the attacker
+   detects a chosen victim's activity with AUC 1.00** (129 ms vs 35 ms) *with the salt
+   fully honored* — the black-box exploit under correct salting that passes 1–3 could not
+   demonstrate. The non-co-resident FRESH probe is at chance (AUC 0.54), so the signal is
+   specifically **co-residency**, not global load or any residual cache effect.
+3. **Co-location is what makes it *targeted*.** Under `round_robin` the victim's load
+   spreads across both replicas, so *every* probe senses contention (SHARED and FRESH both
+   AUC 1.00) — the attacker learns only **aggregate** cluster activity and **cannot
+   attribute it to a chosen tenant**. Cache-aware prefix routing is precisely what lets the
+   attacker pick a victim (by using its public prefix), land on its replica, and monitor
+   *that tenant* — targeted cross-tenant traffic analysis. (`vllm-router cache_aware` shows
+   a weaker targeted signal, 0.87 vs 0.76, because its load-aware routing spreads the
+   victim's flood more than sglang-router's own radix tree, so co-residency is less
+   deterministic — consistent with the §10.2 mock degeneration.)
+
+**Impact.** This is cross-tenant **traffic analysis**: request volume and timing of a
+*specific* co-located tenant leak despite correct `cache_salt`. That enables usage
+inference, deanonymization, and burst/timing-correlation attacks across the isolation
+boundary. It is the novelty the salt was assumed to prevent, and it needs a defense beyond
+salting — e.g. completing the routing key so an attacker cannot force co-residency with a
+chosen victim (`router-patch/`), per-tenant replica partitioning, or rate/isolation at the
+engine scheduler.
+
+### 11.4 Updates to earlier sections
+
+This supersedes the "one open case" caveat in §6 and §8: the placement channel is now
+shown to be **black-box exploitable under a correctly honored salt** via contention — not
+only a precondition. The full picture: **no-salt / SGLang-dropped-salt → cache-timing
+fingerprinting (100%, §5); correct salt → cache channel closed but contention activity
+oracle open (AUC 1.00, §11).**
+
+---
+
 ## Appendix — artifacts produced
 
 | File | Purpose |
@@ -354,5 +434,8 @@ chance is 0.083. This confirms the timing channel end-to-end on real hardware th
 | `scripts/real_attack.sh` | launch `sglang`/`vllm` router over 2 real vLLM engines + run `full_attack.py` |
 | `results/scan/*.json` | per-router scan outputs (sglang, vllm, litellm) |
 | `results/real_attack.jsonl` | real-engine end-to-end timing attack (both routers, cache_aware vs round_robin) |
+| `routeleak/activity_oracle.py` | **contention exploit** surviving correct salt: co-resident activity oracle (AUC/accuracy + controls) |
+| `scripts/contention.sh` | launch `sglang`/`vllm` over 2 real engines; run salted-fingerprint control + activity oracle |
+| `results/contention/*.json` | contention-oracle outputs (both routers × cache_aware/round_robin) |
 | `scripts/run_fidelity_suite.sh` | one-shot: launch sglang-router + mock backends, run the full suite |
 | `router-patch/smg-routing-completeness.patch` | **fix**: fold image + chat_template_kwargs into the routing key (compile + 148 tests on sgpu7) |

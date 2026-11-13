@@ -1,0 +1,1 @@
+{"top1_accuracy": 0.05, "chance": 0.083, "mean_rank_of_victim": 5.78, "victim_warm_med_ms": 53.9, "other_cold_med_ms": 54.1, "trials": 40, "K": 12, "salt": true, "tag": "sglang-router-0.3.2-cache_aware-salted"}
