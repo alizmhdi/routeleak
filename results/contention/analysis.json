@@ -1,0 +1,74 @@
+[
+ {
+  "tag": "sglang-router-0.3.2-cache_aware",
+  "n": 60,
+  "n_active": 35,
+  "shared_auc": 1.0,
+  "shared_auc_ci95": [
+   1.0,
+   1.0
+  ],
+  "fresh_auc": 0.542,
+  "fresh_auc_ci95": [
+   0.397,
+   0.696
+  ],
+  "specificity_gap": 0.458,
+  "shared_bal_acc": 1.0,
+  "per_probe_capacity_bits": 1.0
+ },
+ {
+  "tag": "sglang-router-0.3.2-round_robin",
+  "n": 60,
+  "n_active": 35,
+  "shared_auc": 1.0,
+  "shared_auc_ci95": [
+   1.0,
+   1.0
+  ],
+  "fresh_auc": 1.0,
+  "fresh_auc_ci95": [
+   1.0,
+   1.0
+  ],
+  "specificity_gap": 0.0,
+  "shared_bal_acc": 1.0,
+  "per_probe_capacity_bits": 1.0
+ },
+ {
+  "tag": "vllm-router-0.1.17-cache_aware",
+  "n": 60,
+  "n_active": 35,
+  "shared_auc": 0.869,
+  "shared_auc_ci95": [
+   0.751,
+   0.97
+  ],
+  "fresh_auc": 0.762,
+  "fresh_auc_ci95": [
+   0.623,
+   0.889
+  ],
+  "specificity_gap": 0.106,
+  "shared_bal_acc": 0.929,
+  "per_probe_capacity_bits": 0.629
+ },
+ {
+  "tag": "vllm-router-0.1.17-round_robin",
+  "n": 60,
+  "n_active": 35,
+  "shared_auc": 1.0,
+  "shared_auc_ci95": [
+   1.0,
+   1.0
+  ],
+  "fresh_auc": 1.0,
+  "fresh_auc_ci95": [
+   1.0,
+   1.0
+  ],
+  "specificity_gap": 0.0,
+  "shared_bal_acc": 1.0,
+  "per_probe_capacity_bits": 1.0
+ }
+]

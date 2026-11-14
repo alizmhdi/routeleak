@@ -82,6 +82,20 @@ async def victim_worker(c, url, model, prefix, salt, words, max_tokens, rng, sto
     return i
 
 
+async def noise_worker(c, url, model, words, max_tokens, rng, stop):
+    """Background tenant(s): generation on FRESH random prefixes each request, so the
+    router scatters them across replicas -> realistic ambient cluster load the attacker
+    must see through. Runs for the whole experiment (not round-gated)."""
+    while not stop.is_set():
+        prompt = "NOISE/" + rand_doc(rng, words)
+        salt = f"noise-{rng.getrandbits(48):x}"
+        try:
+            await ttft(c, url, model, prompt, salt, max_tokens)
+        except Exception:
+            await asyncio.sleep(0.02)
+        await asyncio.sleep(rng.uniform(0, 0.05))
+
+
 def auc(labels, scores):
     """ROC-AUC that a HIGHER score predicts label True (victim active)."""
     pos = [s for l, s in zip(labels, scores) if l and s is not None]
@@ -90,6 +104,27 @@ def auc(labels, scores):
         return float("nan")
     wins = sum((1.0 if p > n else 0.5 if p == n else 0.0) for p in pos for n in neg)
     return wins / (len(pos) * len(neg))
+
+
+def auc_ci(labels, scores, n_boot=2000, seed=0):
+    """Bootstrap 95% CI for the AUC (resample paired (label,score) rows)."""
+    rows = [(l, s) for l, s in zip(labels, scores) if s is not None]
+    if len(rows) < 4:
+        return (float("nan"), float("nan"))
+    rng = random.Random(seed)
+    boots = []
+    n = len(rows)
+    for _ in range(n_boot):
+        samp = [rows[rng.randrange(n)] for _ in range(n)]
+        a = auc([l for l, _ in samp], [s for _, s in samp])
+        if a == a:  # not nan
+            boots.append(a)
+    if not boots:
+        return (float("nan"), float("nan"))
+    boots.sort()
+    lo = boots[int(0.025 * len(boots))]
+    hi = boots[int(0.975 * len(boots)) - 1]
+    return (round(lo, 3), round(hi, 3))
 
 
 def best_bal_acc(labels, scores):
@@ -146,6 +181,12 @@ async def run(a):
         for i in range(3):
             await ttft(ca, a.url, a.model, P + " " + rand_doc(rng, 6), f"prime-{i}")
 
+        # Optional ambient background load from OTHER tenants (robustness).
+        noise_stop = asyncio.Event()
+        noise_tasks = [asyncio.create_task(noise_worker(
+            cv, a.url, a.model, a.victim_words, a.victim_max_tokens,
+            random.Random(rng.random()), noise_stop)) for _ in range(a.noise_conc)]
+
         for t in range(a.rounds):
             active = rng.random() < a.active_prob
             vsalt = f"victim-{rng.getrandbits(48):x}"
@@ -182,7 +223,98 @@ async def run(a):
                    "busy": busy}
             rows.append(row)
             print(json.dumps(row), flush=True)
+
+        noise_stop.set()
+        if noise_tasks:
+            await asyncio.gather(*noise_tasks, return_exceptions=True)
     return rows, P
+
+
+async def run_membership(a):
+    """MEMBERSHIP under a correct salt, via contention: the victim continuously uses ONE
+    of K known candidate prefixes (its salt). The salt-blind router pins that prefix to
+    one replica and keeps it busy; the attacker probes every candidate under FRESH salts
+    (all cache misses), and the victim's candidate -- routed to the busy replica -- is
+    the SLOWEST. guess = argmax TTFT. This recovers *which prompt* the victim runs, with
+    the cache-content channel fully closed by the salt."""
+    rng = random.Random(a.seed)
+    murls = [u for u in a.metrics.split(",") if u]
+    recs = []
+    vlim = httpx.Limits(max_connections=128, max_keepalive_connections=128)
+    alim = httpx.Limits(max_connections=8, max_keepalive_connections=8)
+    async with httpx.AsyncClient(timeout=180, limits=vlim) as cv, \
+               httpx.AsyncClient(timeout=180, limits=alim) as ca:
+        for i in range(5):
+            await ttft(ca, a.url, a.model, rand_doc(rng, 40), f"warm{i}")
+        noise_stop = asyncio.Event()
+        noise_tasks = [asyncio.create_task(noise_worker(
+            cv, a.url, a.model, a.victim_words, a.victim_max_tokens,
+            random.Random(rng.random()), noise_stop)) for _ in range(a.noise_conc)]
+
+        for t in range(a.rounds):
+            cands = ["CAND/" + rand_doc(rng, a.prefix_words) for _ in range(a.candidates)]
+            victim = rng.randrange(a.candidates)
+            vsalt = f"victim-{rng.getrandbits(48):x}"
+            stop = asyncio.Event()
+            workers = []
+            if not a.no_victim_load:
+                workers = [asyncio.create_task(victim_worker(
+                    cv, a.url, a.model, cands[victim], vsalt, a.victim_words,
+                    a.victim_max_tokens, random.Random(rng.random()), stop))
+                    for _ in range(a.victim_conc)]
+            else:
+                # control: victim merely primes its candidate once (router learns it) but
+                # does not keep it busy -> no contention + salt blocks cache -> chance.
+                await ttft(cv, a.url, a.model, cands[victim] + " x", vsalt)
+            await asyncio.sleep(a.ramp)
+
+            busy = await metrics_running(ca, murls) if murls else None
+            order = list(range(a.candidates))
+            rng.shuffle(order)
+            times = [None] * a.candidates
+            for k in order:
+                times[k] = await ttft(ca, a.url, a.model, cands[k] + " Guess: " + rand_doc(rng, 4),
+                                      f"atk-{rng.getrandbits(48):x}")
+                await asyncio.sleep(a.probe_gap)
+
+            stop.set()
+            if workers:
+                await asyncio.gather(*workers, return_exceptions=True)
+            await asyncio.sleep(a.drain)
+
+            valid = [(k, times[k]) for k in range(a.candidates) if times[k] is not None]
+            ranked = sorted(valid, key=lambda kv: -kv[1])  # slowest first
+            guess = ranked[0][0] if ranked else -1
+            vrank = [k for k, _ in ranked].index(victim) if any(k == victim for k, _ in valid) else None
+            rec = {"t": t, "victim": victim, "guess": guess, "correct": guess == victim,
+                   "victim_rank_slowest": vrank,
+                   "victim_ms": round(1e3 * times[victim], 1) if times[victim] else None,
+                   "others_med_ms": round(1e3 * statistics.median(
+                       [times[k] for k in range(a.candidates) if k != victim and times[k]]), 1)
+                       if any(times[k] for k in range(a.candidates) if k != victim) else None,
+                   "busy": busy}
+            recs.append(rec)
+            print(json.dumps(rec), flush=True)
+
+        noise_stop.set()
+        if noise_tasks:
+            await asyncio.gather(*noise_tasks, return_exceptions=True)
+    return recs
+
+
+def summarize_membership(recs, K, tag):
+    n = len(recs)
+    acc = sum(r["correct"] for r in recs) / n if n else float("nan")
+    ranks = [r["victim_rank_slowest"] for r in recs if r["victim_rank_slowest"] is not None]
+    return {
+        "tag": tag, "mode": "membership", "trials": n, "K": K,
+        "top1_accuracy": round(acc, 3), "chance": round(1 / K, 3),
+        "mean_victim_rank_slowest": round(statistics.mean(ranks), 2) if ranks else None,
+        "victim_med_ms": round(statistics.median(
+            [r["victim_ms"] for r in recs if r["victim_ms"]]), 1) if recs else None,
+        "others_med_ms": round(statistics.median(
+            [r["others_med_ms"] for r in recs if r["others_med_ms"]]), 1) if recs else None,
+    }
 
 
 def summarize(rows, tag):
@@ -197,16 +329,18 @@ def summarize(rows, tag):
     sh_ba, sh_th = best_bal_acc(lab, sh)
     fr_ba, _ = best_bal_acc(lab, fr)
     out = {
-        "tag": tag, "rounds": len(rows),
+        "tag": tag, "mode": "activity", "rounds": len(rows),
         "n_active": sum(lab), "n_idle": sum(1 for l in lab if not l),
         # the exploit: can the co-resident attacker detect victim activity?
         "shared_auc": round(auc(lab, sh), 3),
+        "shared_auc_ci95": auc_ci(lab, sh),
         "shared_bal_acc": round(sh_ba, 3) if sh_ba == sh_ba else None,
         "shared_threshold_ms": round(sh_th, 1) if sh_th else None,
         "shared_active_med_ms": med(sh, True),
         "shared_idle_med_ms": med(sh, False),
         # control 1: non-co-resident probe should be blind (AUC ~0.5)
         "fresh_auc": round(auc(lab, fr), 3),
+        "fresh_auc_ci95": auc_ci(lab, fr),
         "fresh_bal_acc": round(fr_ba, 3) if fr_ba == fr_ba else None,
         "fresh_active_med_ms": med(fr, True),
         "fresh_idle_med_ms": med(fr, False),
@@ -221,12 +355,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="http://127.0.0.1:9203")
     ap.add_argument("--model", default="qwen")
-    ap.add_argument("--rounds", type=int, default=60)
+    ap.add_argument("--mode", default="activity", choices=["activity", "membership"],
+                    help="activity: detect victim active/idle; membership: recover which "
+                         "of K candidate prompts the victim runs (both under correct salt)")
+    ap.add_argument("--rounds", type=int, default=60, help="rounds (activity) / trials (membership)")
+    ap.add_argument("--candidates", type=int, default=10, help="K (membership mode)")
     ap.add_argument("--active-prob", type=float, default=0.5)
     ap.add_argument("--prefix-words", type=int, default=400, help="shared prefix P length")
     ap.add_argument("--victim-conc", type=int, default=8, help="victim concurrent gens")
     ap.add_argument("--victim-words", type=int, default=200, help="fresh suffix per victim req")
     ap.add_argument("--victim-max-tokens", type=int, default=128)
+    ap.add_argument("--noise-conc", type=int, default=0,
+                    help="background tenants generating ambient load on fresh prefixes")
+    ap.add_argument("--no-victim-load", action="store_true",
+                    help="membership control: victim only primes (no contention) -> chance")
     ap.add_argument("--ramp", type=float, default=0.8, help="let victim batch fill before probing")
     ap.add_argument("--drain", type=float, default=0.8)
     ap.add_argument("--probe-gap", type=float, default=0.05)
@@ -235,8 +377,13 @@ def main():
     ap.add_argument("--tag", default="activity")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
-    rows, P = asyncio.run(run(a))
-    summary = summarize(rows, a.tag)
+    if a.mode == "membership":
+        recs = asyncio.run(run_membership(a))
+        summary = summarize_membership(recs, a.candidates, a.tag)
+        rows = recs
+    else:
+        rows, P = asyncio.run(run(a))
+        summary = summarize(rows, a.tag)
     print("SUMMARY " + json.dumps(summary))
     if a.out:
         import os

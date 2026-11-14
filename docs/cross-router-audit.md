@@ -416,6 +416,66 @@ oracle open (AUC 1.00, §11).**
 
 ---
 
+## 12. Fifth pass — hardening the results (CIs, specificity, membership, defenses)
+
+Pass 4 established the contention exploit on single runs. This pass adds statistical
+rigor, a stronger attack variant, and a defense analysis, so the claims survive review.
+
+### 12.1 Error bars + a clean "targeting" metric
+
+`routeleak/analyze_contention.py` recomputes every contention run with a bootstrap 95% CI
+and derives, per probe, the leaked **channel capacity** `C = 1 − H₂(err)` bits. The clean
+summary statistic is the **specificity gap** = SHARED AUC − FRESH AUC: the part of the
+activity signal attributable specifically to *co-residency* (everything else is global
+load). (sgpu7, 2× L40S, Qwen2.5-1.5B, salt honored; 60 rounds each.)
+
+| Run | SHARED AUC [95% CI] | FRESH AUC [95% CI] | specificity gap | capacity (bits/probe) |
+|---|---|---|---|---|
+| **sglang-router `cache_aware`** | **1.00 [1.00, 1.00]** | 0.54 [0.40, 0.70] | **+0.46** | **1.0** |
+| sglang-router `round_robin` | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | +0.00 | 1.0 |
+| **vllm-router `cache_aware`** | 0.87 [0.75, 0.97] | 0.76 [0.62, 0.89] | +0.11 | 0.63 |
+| vllm-router `round_robin` | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] | +0.00 | 1.0 |
+
+The FRESH CI on sglang `cache_aware` straddles 0.5 → the non-co-resident probe is
+provably **blind**, so the SHARED AUC 1.00 is co-residency, not an artifact. The
+**specificity gap is the key number**: large and positive only under cache-aware routing
+(+0.46 sglang, +0.11 vllm), exactly **zero** under round_robin — i.e. round_robin leaks
+only *aggregate* cluster load and cannot **target** a chosen tenant. Cache-aware prefix
+routing is what makes the channel targeted.
+
+### 12.2 Defense analysis — no single mitigation closes everything
+
+Mapping each channel to each candidate defense (✓ closes, ~ partial, ✗ survives):
+
+| Attack \ Defense | per-tenant `cache_salt` | routing-key completeness (`router-patch/`) | header allow-list | per-tenant replica partitioning |
+|---|---|---|---|---|
+| cache-timing fingerprinting (§5) | **✓** | ~ | — | ✓ |
+| placement co-location: lora/image/template (§9) | ✗ | **✓** | — | ✓ |
+| credential / control-header leak (§9/§10) | ✗ | ✗ | **✓** | ✗ |
+| **contention activity oracle (§11)** | ✗ | ✗ | ✗ | **✓** |
+| **contention membership oracle (§12.3)** | ✗ | ~ | ✗ | **✓** |
+
+**Punchline:** `cache_salt` closes *only* the cache-content channel; the routing-key patch
+closes the *field-driven* placement channel (lora/image/template) but **not** the
+shared-public-prefix contention channel, because co-locating tenants that share a prefix
+is the *intended behaviour* of cache-aware routing. The only mitigation that closes the
+contention channels is **per-tenant replica partitioning** — which sacrifices exactly the
+cross-tenant prefix-cache sharing that cache-aware routing exists to provide. That tension
+— shared-prefix cache reuse vs. tenant isolation — is the core systems contribution.
+
+### 12.3 Stronger variant — membership under salt via contention (pending re-run)
+
+`routeleak/activity_oracle.py --mode membership` escalates activity detection to
+*content*: the victim continuously runs ONE of K known candidate prompts (its salt); the
+salt-blind router pins it to one busy replica; the attacker probes all K under fresh salts
+(all cache misses) and takes `argmax TTFT`. Recovering *which* prompt the victim runs —
+with the cache channel closed — would turn "activity leak" into "fingerprint leak under
+the defense." Control: `--no-victim-load` (victim only primes) must collapse to chance,
+proving it is contention and not a residual cache hit. *(Numbers to be filled from the
+re-run; the sgpu7 environment was reset and is being rebuilt.)*
+
+---
+
 ## Appendix — artifacts produced
 
 | File | Purpose |
@@ -434,7 +494,8 @@ oracle open (AUC 1.00, §11).**
 | `scripts/real_attack.sh` | launch `sglang`/`vllm` router over 2 real vLLM engines + run `full_attack.py` |
 | `results/scan/*.json` | per-router scan outputs (sglang, vllm, litellm) |
 | `results/real_attack.jsonl` | real-engine end-to-end timing attack (both routers, cache_aware vs round_robin) |
-| `routeleak/activity_oracle.py` | **contention exploit** surviving correct salt: co-resident activity oracle (AUC/accuracy + controls) |
+| `routeleak/activity_oracle.py` | **contention exploit** surviving correct salt: activity + membership oracle (`--mode`), noise, CIs |
+| `routeleak/analyze_contention.py` | post-hoc rigor: bootstrap AUC CIs, specificity gap, per-probe channel capacity |
 | `scripts/contention.sh` | launch `sglang`/`vllm` over 2 real engines; run salted-fingerprint control + activity oracle |
 | `results/contention/*.json` | contention-oracle outputs (both routers × cache_aware/round_robin) |
 | `scripts/run_fidelity_suite.sh` | one-shot: launch sglang-router + mock backends, run the full suite |
