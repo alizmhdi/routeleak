@@ -1,6 +1,6 @@
 # Cross-Router Audit — Placement Side Channel & Salt Handling Across LLM Routers
 
-**Status:** ✅ Complete — pass 1 (salt/co-location, §1–8) · pass 2 (bug classes surviving correct salting + fix, §9) · pass 3 (reusable scanner across routers + real-job validation, §10) · pass 4 (**black-box contention exploit that survives correct salting**, §11)
+**Status:** ✅ Complete — pass 1 (salt/co-location, §1–8) · pass 2 (bug classes surviving correct salting + fix, §9) · pass 3 (reusable scanner across routers + real-job validation, §10) · pass 4 (**black-box contention exploit that survives correct salting**, §11) · pass 5 (**membership-under-salt, CIs, sensitivity, noise, defense matrix**, §12)
 **Date:** 2026-11-12
 **Testbed:** sgpu8 / sgpu7, 2× L40S 46 GB, driver 570 / CUDA 12.8
 **Scripts:** `routeleak/scan_router.py` (unified), `routeleak/fidelity_audit.py`, `routeleak/location_attack.py`, `routeleak/full_attack.py`, `aibrix/mock_backend.py`, `scripts/scan_router.sh`, `scripts/real_attack.sh`
@@ -463,16 +463,59 @@ contention channels is **per-tenant replica partitioning** — which sacrifices 
 cross-tenant prefix-cache sharing that cache-aware routing exists to provide. That tension
 — shared-prefix cache reuse vs. tenant isolation — is the core systems contribution.
 
-### 12.3 Stronger variant — membership under salt via contention (pending re-run)
+### 12.3 Stronger variant — membership under salt via contention
 
 `routeleak/activity_oracle.py --mode membership` escalates activity detection to
 *content*: the victim continuously runs ONE of K known candidate prompts (its salt); the
 salt-blind router pins it to one busy replica; the attacker probes all K under fresh salts
-(all cache misses) and takes `argmax TTFT`. Recovering *which* prompt the victim runs —
-with the cache channel closed — would turn "activity leak" into "fingerprint leak under
-the defense." Control: `--no-victim-load` (victim only primes) must collapse to chance,
-proving it is contention and not a residual cache hit. *(Numbers to be filled from the
-re-run; the sgpu7 environment was reset and is being rebuilt.)*
+(all cache misses) and takes `argmax TTFT`. (sgpu7, salt honored, K=10, 40 trials.)
+
+| Router `cache_aware` | top-1 (chance 0.10) | victim vs others TTFT | `--no-victim-load` control |
+|---|---|---|---|
+| **sglang-router 0.3.2** | **1.00** (rank 0 every trial) | 126 ms vs 35 ms | 0.05 ≈ chance |
+| vllm-router 0.1.17 | 0.15 ≈ chance | 51 ms vs 49 ms | 0.10 ≈ chance |
+
+**On sglang-router the attacker recovers *which of 10 prompts* the victim runs, with the
+cache channel fully closed by the salt — perfect accuracy.** The `--no-victim-load`
+control (victim only primes, no sustained load) collapses to chance, proving the signal is
+contention, not a residual cache hit. This turns the §11 activity leak into a
+**content-fingerprinting leak that survives the defense.**
+
+**Router-dependence (an informative negative).** On vllm-router membership fails
+(0.15 ≈ chance): its load-aware cache routing does *not* concentrate the victim's prefix on
+a single replica (it spreads the flood), so only the coarse *activity* channel (§11,
+AUC 0.87) leaks there, not *which* prompt. **Targeted membership requires deterministic
+prefix→replica routing** — exactly sglang-router's own radix tree — which is the same
+property that gave it specificity gap +0.46 vs vllm's +0.11 (§12.1). Severity therefore
+scales with how strictly a router pins a prefix to one replica.
+
+### 12.4 Sensitivity — how faint a victim is still detectable
+
+Activity-oracle SHARED AUC vs victim concurrency (sglang-router `cache_aware`, 30 rounds):
+
+| victim concurrency | 1 | 2 | 4 | 8 |
+|---|---|---|---|---|
+| SHARED AUC | 0.98 | 0.84 | 1.00 | 1.00 |
+| active TTFT (idle ≈ 36 ms) | 40 ms | 54 ms | 70 ms | 131 ms |
+
+**Even a *single* concurrent victim request is detectable (AUC 0.98),** and the signal
+magnitude grows monotonically with victim load — so the oracle reads not just presence but
+intensity. (vllm-router is weaker and flatter: AUC ≈ 0.78–0.94, active TTFT stuck near
+44–49 ms, consistent with spread load.)
+
+### 12.5 Robustness under ambient multi-tenant load
+
+With **4 background tenants** continuously generating on fresh prefixes (realistic noisy
+cluster), the targeted channel persists:
+
+| Router `cache_aware` + noise | SHARED AUC [95% CI] | active vs idle TTFT |
+|---|---|---|
+| **sglang-router 0.3.2** | **1.00 [1.00, 1.00]** | 128 ms vs 42 ms |
+| vllm-router 0.1.17 | 0.91 [0.79, 1.00] | 65 ms vs 46 ms |
+
+The idle floor rises slightly under noise (36 → 42 ms) but the co-resident signal stays
+cleanly separable — the exploit is **not** an artifact of an otherwise-idle cluster. This
+directly addresses the "low/synthetic load" limitation (§7).
 
 ---
 
@@ -497,6 +540,7 @@ re-run; the sgpu7 environment was reset and is being rebuilt.)*
 | `routeleak/activity_oracle.py` | **contention exploit** surviving correct salt: activity + membership oracle (`--mode`), noise, CIs |
 | `routeleak/analyze_contention.py` | post-hoc rigor: bootstrap AUC CIs, specificity gap, per-probe channel capacity |
 | `scripts/contention.sh` | launch `sglang`/`vllm` over 2 real engines; run salted-fingerprint control + activity oracle |
-| `results/contention/*.json` | contention-oracle outputs (both routers × cache_aware/round_robin) |
+| `scripts/strengthen.sh` | membership (+control) + victim-load sensitivity sweep + noise robustness suite |
+| `results/contention/*.json` | contention outputs: activity, membership(+control), sens_vc{1,2,4,8}, noise, analysis |
 | `scripts/run_fidelity_suite.sh` | one-shot: launch sglang-router + mock backends, run the full suite |
 | `router-patch/smg-routing-completeness.patch` | **fix**: fold image + chat_template_kwargs into the routing key (compile + 148 tests on sgpu7) |
