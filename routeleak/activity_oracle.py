@@ -42,6 +42,7 @@ on one replica and that probes were cold.
 import argparse
 import asyncio
 import json
+import math
 import random
 import statistics
 import string
@@ -302,6 +303,65 @@ async def run_membership(a):
     return recs
 
 
+async def run_covert(a):
+    """COVERT CHANNEL across the tenant boundary, salt honored. A colluding sender (victim
+    tenant) transmits a known bitstring: in each fixed-length slot it floods the shared
+    prefix P for bit=1 or stays idle for bit=0. The receiver (attacker, co-resident via P)
+    probes P once per slot and decodes bit = (TTFT > threshold). Slots are constant-length
+    regardless of the bit, so the only leak is contention. Reports BER, raw bitrate, and
+    effective capacity = rate * (1 - H2(BER))."""
+    rng = random.Random(a.seed)
+    vlim = httpx.Limits(max_connections=128, max_keepalive_connections=128)
+    alim = httpx.Limits(max_connections=8, max_keepalive_connections=8)
+    bits = [rng.randrange(2) for _ in range(a.rounds)]
+    async with httpx.AsyncClient(timeout=180, limits=vlim) as cv, \
+               httpx.AsyncClient(timeout=180, limits=alim) as ca:
+        P = "SYSTEM/" + rand_doc(rng, a.prefix_words)
+        for i in range(5):
+            await ttft(ca, a.url, a.model, rand_doc(rng, 40), f"warm{i}")
+        for i in range(3):
+            await ttft(ca, a.url, a.model, P + " " + rand_doc(rng, 6), f"prime-{i}")
+
+        async def slot(bit):
+            stop = asyncio.Event()
+            workers = []
+            if bit:
+                workers = [asyncio.create_task(victim_worker(
+                    cv, a.url, a.model, P, f"snd-{rng.getrandbits(48):x}", a.victim_words,
+                    a.victim_max_tokens, random.Random(rng.random()), stop))
+                    for _ in range(a.victim_conc)]
+            await asyncio.sleep(a.ramp)
+            tt = await ttft(ca, a.url, a.model, P + " Q: " + rand_doc(rng, 4),
+                            f"rcv-{rng.getrandbits(48):x}")
+            stop.set()
+            if workers:
+                await asyncio.gather(*workers, return_exceptions=True)
+            await asyncio.sleep(a.drain)
+            return (tt or 0) * 1e3
+
+        # calibration preamble: 3 idle + 3 active -> threshold at midpoint
+        cal_idle = statistics.median([await slot(0) for _ in range(3)])
+        cal_busy = statistics.median([await slot(1) for _ in range(3)])
+        thr = 0.5 * (cal_idle + cal_busy)
+
+        t0 = time.perf_counter()
+        rx = []
+        for b in bits:
+            ms = await slot(b)
+            rx.append(1 if ms > thr else 0)
+        elapsed = time.perf_counter() - t0
+    errors = sum(1 for b, r in zip(bits, rx) if b != r)
+    ber = errors / len(bits)
+    rate = len(bits) / elapsed
+    cap = rate * (1 - (lambda p: 0.0 if p in (0, 1) else
+                       -p * math.log2(p) - (1 - p) * math.log2(1 - p))(ber))
+    return {"tag": a.tag, "mode": "covert", "n_bits": len(bits), "errors": errors,
+            "ber": round(ber, 4), "raw_bitrate_bps": round(rate, 3),
+            "effective_capacity_bps": round(cap, 3),
+            "cal_idle_ms": round(cal_idle, 1), "cal_busy_ms": round(cal_busy, 1),
+            "threshold_ms": round(thr, 1), "elapsed_s": round(elapsed, 1)}
+
+
 def summarize_membership(recs, K, tag):
     n = len(recs)
     acc = sum(r["correct"] for r in recs) / n if n else float("nan")
@@ -355,9 +415,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="http://127.0.0.1:9203")
     ap.add_argument("--model", default="qwen")
-    ap.add_argument("--mode", default="activity", choices=["activity", "membership"],
-                    help="activity: detect victim active/idle; membership: recover which "
-                         "of K candidate prompts the victim runs (both under correct salt)")
+    ap.add_argument("--mode", default="activity", choices=["activity", "membership", "covert"],
+                    help="activity: detect victim active/idle; membership: recover which of "
+                         "K candidate prompts the victim runs; covert: measure a sender->"
+                         "receiver covert-channel bitrate (all under correct salt)")
     ap.add_argument("--rounds", type=int, default=60, help="rounds (activity) / trials (membership)")
     ap.add_argument("--candidates", type=int, default=10, help="K (membership mode)")
     ap.add_argument("--active-prob", type=float, default=0.5)
@@ -377,7 +438,10 @@ def main():
     ap.add_argument("--tag", default="activity")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
-    if a.mode == "membership":
+    if a.mode == "covert":
+        summary = asyncio.run(run_covert(a))
+        rows = []
+    elif a.mode == "membership":
         recs = asyncio.run(run_membership(a))
         summary = summarize_membership(recs, a.candidates, a.tag)
         rows = recs

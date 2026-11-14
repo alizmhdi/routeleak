@@ -517,6 +517,24 @@ The idle floor rises slightly under noise (36 → 42 ms) but the co-resident sig
 cleanly separable — the exploit is **not** an artifact of an otherwise-idle cluster. This
 directly addresses the "low/synthetic load" limitation (§7).
 
+### 12.6 Covert channel — two colluding tenants, salt honored
+
+`routeleak/activity_oracle.py --mode covert` turns the side channel into an explicit
+covert channel: a colluding sender (victim tenant) transmits a known bitstring by flooding
+the shared prefix `P` (bit=1) or staying idle (bit=0) in constant-length slots; the
+receiver (attacker, co-resident via `P`) decodes each bit from its probe TTFT. On
+sglang-router `cache_aware`, salt honored:
+
+| n bits | bit errors | BER | raw bitrate | effective capacity | idle vs busy slot |
+|---|---|---|---|---|---|
+| 60 | **0** | **0.0** | 0.96 bit/s | 0.96 bit/s | 34 ms vs 129 ms |
+
+**An error-free cross-tenant covert channel exists under a correctly honored salt.** The
+~1 bit/s here is bounded only by our conservative ~1 s slot (ramp+probe+drain); per-probe
+capacity is a full 1.0 bit (§12.1), so shorter slots raise the rate directly. For
+confidentiality this is already decisive: two tenants that are supposed to be isolated can
+communicate reliably through the shared replica the router co-located them on.
+
 ---
 
 ## Appendix — artifacts produced
