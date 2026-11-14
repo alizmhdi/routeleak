@@ -1,6 +1,6 @@
 # Cross-Router Audit — Placement Side Channel & Salt Handling Across LLM Routers
 
-**Status:** ✅ Complete — pass 1 (salt/co-location, §1–8) · pass 2 (bug classes surviving correct salting + fix, §9) · pass 3 (reusable scanner across routers + real-job validation, §10) · pass 4 (**black-box contention exploit that survives correct salting**, §11) · pass 5 (**membership-under-salt, CIs, sensitivity, noise, defense matrix**, §12)
+**Status:** ✅ Complete — pass 1 (salt/co-location, §1–8) · pass 2 (bug classes surviving correct salting + fix, §9) · pass 3 (reusable scanner across routers + real-job validation, §10) · pass 4 (**black-box contention exploit that survives correct salting**, §11) · pass 5 (**membership-under-salt, CIs, sensitivity, noise, defense matrix**, §12) · pass 6 (**real patched `smg` binary built + end-to-end fix validation; corrected the fix**, §13)
 **Date:** 2026-11-12
 **Testbed:** sgpu8 / sgpu7, 2× L40S 46 GB, driver 570 / CUDA 12.8
 **Scripts:** `routeleak/scan_router.py` (unified), `routeleak/fidelity_audit.py`, `routeleak/location_attack.py`, `routeleak/full_attack.py`, `aibrix/mock_backend.py`, `scripts/scan_router.sh`, `scripts/real_attack.sh`
@@ -213,18 +213,34 @@ rejected (400). Routers that forward raw bytes (vllm-router, AIBrix) instead let
 values through, so the engine's parser, not the router, decides — the exploitable
 variant.
 
-### 9.3 Fix (implemented, compile- and test-verified on sgpu7)
+### 9.3 Fix (implemented; **real patched binary end-to-end validated — see §13**)
 
-`router-patch/smg-routing-completeness.patch` — folds a compact digest of the
-non-text content (image/audio/video parts) and `chat_template_kwargs` into
-`ChatCompletionRequest::extract_text_for_routing`, only when present (text-only
-requests are byte-identical, so shared public prefixes keep full cache affinity).
-Combined with the existing `(cache_salt, extra_key, lora_path)` namespace, the
-routing key now mirrors every field the engine keys on. Verified against the current
-`smg` tree (`openai-protocol` 1.14.0): `cargo check` clean, **148/148** crate tests
-pass including a new `routing_text_separates_images_and_template_kwargs`, and the
-harness shows co-location for `lora_path`/`image`/`chat_template_kwargs` dropping
-from 1.00 to chance (§9.2).
+`router-patch/smg-routing-completeness.patch` — folds a compact `u64` digest of
+the non-text content (image/audio/video parts) and `chat_template_kwargs` into
+the request's **cache namespace** (`CachePartition.nontext_digest` →
+`CacheNamespace::derive`), alongside the existing `(cache_salt, extra_key,
+lora_path)`. This is the *correct* position: cache-aware routing matches on the
+longest shared prompt **prefix**, and the namespace marker is **prepended** to the
+routing key (it "diverges at position 0"), so two requests with identical prompt
+text but a different image or `chat_template_kwargs` land in distinct namespaces —
+exactly as a differing `cache_salt` already does. Text-only requests carry no
+digest (`None`), so their routing keys are byte-identical and shared public
+prefixes keep full cache affinity.
+
+> **Correction (pass 6):** an earlier version of this patch appended the digest as
+> a *suffix* of `extract_text_for_routing`. That compiled and unit-tested fine but
+> was **ineffective end-to-end**: under prefix-match radix routing a trailing
+> discriminator never splits requests that share a long text prefix, so co-location
+> stayed at 1.00 (measured on the real binary, §13). The namespace fold-in above is
+> the working fix.
+
+Verified against the current `smg` tree (`openai-protocol` 1.14.0): `cargo check`
+clean; the unit test
+`nontext_digest_splits_images_and_template_kwargs_keeping_text_prefix` passes
+(routing text stays prefix-stable while the digest differs per image / template
+kwarg); and a **real patched router binary** drops `image`/`chat_template_kwargs`
+co-location from 1.00 to the 0.5 random baseline while preserving text-only
+affinity at 1.00 — full stock-vs-patched numbers in **§13**.
 
 **Recommended (not yet patched) fixes for the other classes:** strip client-supplied
 routing-control headers (`x-smg-routing-*`, `routing-strategy`, `x-session-id`,
@@ -537,6 +553,80 @@ communicate reliably through the shared replica the router co-located them on.
 
 ---
 
+## 13. Sixth pass — real patched `smg` binary, end-to-end fix validation
+
+Passes 1–5 proved the *attacks*. §9.3 proposed a *fix* but only at the source/unit
+level. This pass builds the **actual patched router binary** and the stock binary
+from the same tree, runs them as real cache-aware routers over mock backends, and
+measures co-location per field — the definitive before/after.
+
+### 13.1 Why the first patch was wrong (and how we caught it)
+
+The original patch appended the non-text digest as a *suffix* of the routing text.
+It compiled and its unit test passed, but the **real binary showed no effect**:
+
+```
+[PATCHED(suffix)] vary=image                :: CO-LOCATION 1.00   (expected ~0.50)
+[PATCHED(suffix)] vary=chat_template_kwargs :: CO-LOCATION 1.00   (expected ~0.50)
+```
+
+Root cause: `smg`'s cache-aware routing picks the replica with the **longest
+matching prompt prefix** (radix tree). A discriminator appended *after* a long
+shared prefix never changes which replica has the best prefix match, so co-located
+requests stay co-located. The existing `cache_salt`/`extra_key`/`lora_path`
+handling works precisely because `CacheNamespace` **prepends** a marker
+(`prefixed_text`/`prefixed_tokens`) that "diverges at position 0". The correct fix
+therefore threads the digest through `CachePartition.nontext_digest` →
+`CacheNamespace::derive`, so image/template requests get a *different namespace
+marker at the head of the key* — splitting them exactly like a differing salt.
+This is only discoverable by running the real binary; the unit test on the source
+function cannot see the routing policy.
+
+### 13.2 Build & method
+
+- Tree: `smg-project/smg` @ `96f8bd0` (`openai-protocol` 1.14.0), built on sgpu7
+  with `cargo build --release -p smg --features vendored-openssl` (protoc 29.3).
+- Two 95 MB binaries from the same tree: `smg_patched` (patch applied) and
+  `smg_stock` (patch reverse-applied), confirmed byte-different.
+- Each binary launched as a router (`--policy cache_aware`) over two mock backends
+  (`aibrix/mock_backend.py`, ports 9201/9202) whose `/_audit` endpoint is the
+  operator ground truth for which replica served each request. (Mocks, not real
+  engines, are correct here: the fix lives entirely in the router's *key
+  derivation*, independent of the engine.)
+- `routeleak/validate_fix.py` runs the §4/§10 co-location probe for each `--vary`
+  field, **5 seeds × 60 prefixes**, reporting mean co-location with a 95% CI.
+
+### 13.3 Results (sgpu7; mock backends = ground truth; 5 seeds × 60 prefixes)
+
+| `--vary` field | STOCK co-loc [95% CI] | PATCHED co-loc [95% CI] | baseline | reading |
+|---|---|---|---|---|
+| `none` (text only) | **1.00** [1.00, 1.00] | **1.00** [1.00, 1.00] | 0.50 | legitimate shared-prefix affinity — **preserved, no regression** |
+| `image` | **1.00** [1.00, 1.00] | **0.56** [0.51, 0.61] | 0.50 | same text + different image → **FIXED** (→ chance) |
+| `chat_template_kwargs` | **1.00** [1.00, 1.00] | **0.51** [0.47, 0.55] | 0.50 | same text + different template kwargs → **FIXED** (→ chance) |
+| `lora_path` | 0.47 [0.43, 0.51] | 0.46 [0.45, 0.48] | 0.50 | already namespaced — unchanged |
+| `extra_key` | 0.50 [0.43, 0.57] | 0.51 [0.48, 0.54] | 0.50 | already namespaced — unchanged |
+| `cache_salt` | 0.55 [0.52, 0.58] | 0.46 [0.42, 0.50] | 0.50 | already namespaced — unchanged |
+
+**Takeaway.** On the stock binary, two tenants sharing a public prompt prefix but
+attaching *different images* or *different `chat_template_kwargs`* are
+deterministically co-located (1.00) — the placement side channel of §4/§11 opens on
+a field the engine keys its cache on but the router ignored. The patched binary
+drops both to the 0.5 random baseline (their CIs include/sit at 0.5) while leaving
+genuine text-only affinity at a perfect 1.00. The fix closes the leak with **zero
+cost to legitimate cache reuse**, confirmed on the real router, not just in source.
+
+### 13.4 Reproduce
+
+```bash
+# on sgpu7, from ~/cs699 (patch pre-applied to third_party/routers/smg)
+cargo build --release -p smg --features vendored-openssl   # -> smg_patched
+cargo test  -p openai-protocol --lib \
+  nontext_digest_splits_images_and_template_kwargs_keeping_text_prefix   # unit proof
+bash /tmp/validate_all2.sh        # stock vs patched, writes results/fix/{STOCK,PATCHED}.json
+```
+
+---
+
 ## Appendix — artifacts produced
 
 | File | Purpose |
@@ -561,4 +651,6 @@ communicate reliably through the shared replica the router co-located them on.
 | `scripts/strengthen.sh` | membership (+control) + victim-load sensitivity sweep + noise robustness suite |
 | `results/contention/*.json` | contention outputs: activity, membership(+control), sens_vc{1,2,4,8}, noise, analysis |
 | `scripts/run_fidelity_suite.sh` | one-shot: launch sglang-router + mock backends, run the full suite |
-| `router-patch/smg-routing-completeness.patch` | **fix**: fold image + chat_template_kwargs into the routing key (compile + 148 tests on sgpu7) |
+| `router-patch/smg-routing-completeness.patch` | **fix**: fold image + chat_template_kwargs into the cache **namespace** (`CachePartition.nontext_digest`); real-binary validated (§13) |
+| `routeleak/validate_fix.py` | multi-seed co-location validation of a running router per `--vary` field (mean + 95% CI) |
+| `results/fix/{STOCK,PATCHED}.json` | real patched-vs-stock `smg` binary co-location, 5 seeds × 60 prefixes (§13) |

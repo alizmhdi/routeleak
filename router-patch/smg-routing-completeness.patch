@@ -1,41 +1,40 @@
 diff --git a/crates/protocols/src/chat.rs b/crates/protocols/src/chat.rs
-index b139b18..5ac9834 100644
+index b139b18..120839c 100644
 --- a/crates/protocols/src/chat.rs
 +++ b/crates/protocols/src/chat.rs
-@@ -779,6 +779,18 @@ impl GenerationRequest for ChatCompletionRequest {
+@@ -769,6 +769,13 @@ impl GenerationRequest for ChatCompletionRequest {
+             cache_salt: self.other.get("cache_salt").and_then(Value::as_str),
+             extra_key: self.other.get("extra_key").and_then(Value::as_str),
+             lora_path: self.lora_path.as_deref(),
++            // Fold non-text content and chat_template_kwargs into the cache
++            // namespace: cache-aware routing matches on the longest shared
++            // prompt *prefix*, so appending a discriminator to the routing
++            // text does not split requests that share a long text prefix.
++            // The namespace marker is prepended (diverges at position 0), so
++            // it does split them -- the only correct place for this field.
++            nontext_digest: self.nontext_routing_digest(),
+         }
+     }
+ 
+@@ -779,6 +786,17 @@ impl GenerationRequest for ChatCompletionRequest {
      fn extract_text_for_routing(&self) -> String {
          // Extract text from messages for routing decisions
          // Use a single buffer to avoid intermediate Vec<String> allocations
 +        //
-+        // SECURITY/CORRECTNESS: text alone is not the full prefix the engine keys
-+        // on. Two requests with identical text but a different attached image, a
-+        // different chat_template_kwargs (e.g. enable_thinking), route to the same
-+        // replica even though the engine treats them as distinct prompts. That
-+        // co-locates tenants the engine keeps apart -- a placement side channel
-+        // that survives correct cache_salt (cache_salt/extra_key/lora are handled
-+        // by CacheNamespace; these fields are not). We fold a compact digest of
-+        // the non-text content and chat_template_kwargs into the routing text so
-+        // such requests get distinct keys. Text-only requests are unaffected (the
-+        // digest is appended only when one of these fields is present), so shared
-+        // public prefixes keep full cache affinity.
++        // NOTE: text alone is not the full prefix the engine keys on -- two
++        // requests with identical text but a different attached image or
++        // chat_template_kwargs are distinct prompts to the engine. Those
++        // fields are NOT folded in here: cache-aware routing matches on the
++        // longest shared prompt *prefix*, so a discriminator appended to this
++        // text cannot split requests that share a long text prefix. They are
++        // instead carried in `cache_partition().nontext_digest`, which the
++        // namespace marker prepends (diverging at position 0) -- the only
++        // position that actually splits co-located requests. See
++        // `ChatCompletionRequest::nontext_routing_digest`.
          let mut buffer = String::new();
          let mut has_content = false;
  
-@@ -833,10 +845,72 @@ impl GenerationRequest for ChatCompletionRequest {
-             }
-         }
- 
-+        // Append a fixed-width digest of the non-text prefix (images/audio/video
-+        // and chat_template_kwargs) when present. '\u{1}' never begins prompt text,
-+        // so this does not collide with real content, and text-only requests are
-+        // left byte-identical to preserve shared-prefix affinity.
-+        if let Some(digest) = self.nontext_routing_digest() {
-+            buffer.push('\u{1}');
-+            buffer.push_str("mm");
-+            buffer.push_str(&format!("{digest:016x}"));
-+        }
-+
-         buffer
+@@ -837,6 +855,58 @@ impl GenerationRequest for ChatCompletionRequest {
      }
  }
  
@@ -94,17 +93,17 @@ index b139b18..5ac9834 100644
  // ============================================================================
  // Response Types
  // ============================================================================
-@@ -1192,4 +1266,47 @@ mod tests {
+@@ -1192,4 +1262,57 @@ mod tests {
          .unwrap();
          assert!(bare.cache_partition().is_empty());
      }
 +
 +    #[test]
-+    fn routing_text_separates_images_and_template_kwargs() {
-+        let route = |v: Value| -> String {
-+            let req: ChatCompletionRequest = serde_json::from_value(v).unwrap();
-+            req.extract_text_for_routing()
-+        };
++    fn nontext_digest_splits_images_and_template_kwargs_keeping_text_prefix() {
++        let parse = |v: Value| -> ChatCompletionRequest { serde_json::from_value(v).unwrap() };
++        let text = |v: Value| parse(v).extract_text_for_routing();
++        let digest = |v: Value| parse(v).cache_partition().nontext_digest;
++
 +        let text_only = json!({
 +            "model": "m",
 +            "messages": [{"role": "user", "content": "shared prefix"}]
@@ -126,19 +125,200 @@ index b139b18..5ac9834 100644
 +            "chat_template_kwargs": {"enable_thinking": think}
 +        });
 +
-+        // Text-only requests are unchanged -> shared public prefixes keep affinity.
-+        assert_eq!(route(text_only.clone()), "shared prefix");
-+        assert_eq!(route(with_text_parts), "shared prefix");
++        // Routing TEXT is prefix-stable: multimodal and template-kwargs requests
++        // keep the same routing text as the text-only prompt, so shared public
++        // prefixes keep full cache affinity. The split is in the namespace, not
++        // the text -- cache-aware routing matches on the longest shared prefix,
++        // so a text suffix could never separate these.
++        assert_eq!(text(text_only.clone()), "shared prefix");
++        assert_eq!(text(with_text_parts), "shared prefix");
++        assert_eq!(text(img("data:a")), "shared prefix");
++        assert_eq!(text(tmpl(true)), "shared prefix");
 +
-+        // Same text, different image -> different routing key (engine sees different prompt).
-+        assert_ne!(route(img("data:a")), route(img("data:b")));
-+        // Same text, same image -> identical routing key (still cache-affine).
-+        assert_eq!(route(img("data:a")), route(img("data:a")));
-+        // An image at all diverges from the text-only key.
-+        assert_ne!(route(img("data:a")), route(text_only.clone()));
++        // Text-only carries no non-text digest -> unpartitioned, no namespace.
++        assert_eq!(digest(text_only), None);
 +
-+        // chat_template_kwargs changes the rendered prompt -> different routing key.
-+        assert_ne!(route(tmpl(true)), route(tmpl(false)));
-+        assert_ne!(route(tmpl(true)), route(text_only));
++        // Same text, different image -> different digest -> different namespace
++        // (diverges at position 0 like a differing salt).
++        assert_ne!(digest(img("data:a")), digest(img("data:b")));
++        // Same text, same image -> identical digest (still cache-affine).
++        assert_eq!(digest(img("data:a")), digest(img("data:a")));
++        // An image at all diverges from the text-only (None) key.
++        assert!(digest(img("data:a")).is_some());
++
++        // chat_template_kwargs changes the rendered prompt -> different digest.
++        assert_ne!(digest(tmpl(true)), digest(tmpl(false)));
++        assert!(digest(tmpl(true)).is_some());
 +    }
  }
+diff --git a/crates/protocols/src/common.rs b/crates/protocols/src/common.rs
+index 4a350d7..5f9f7dd 100644
+--- a/crates/protocols/src/common.rs
++++ b/crates/protocols/src/common.rs
+@@ -80,6 +80,15 @@ pub struct CachePartition<'a> {
+     pub cache_salt: Option<&'a str>,
+     pub extra_key: Option<&'a str>,
+     pub lora_path: Option<&'a str>,
++    /// Digest of prompt inputs the engine keys its prefix cache on but that
++    /// text-only routing ignores: non-text content parts (image/audio/video)
++    /// and `chat_template_kwargs` (e.g. `enable_thinking`). Threaded through
++    /// the namespace so two requests with identical prompt text but different
++    /// media or template kwargs land in distinct namespaces -- diverging at
++    /// position 0 exactly like a differing salt -- instead of co-locating on
++    /// the shared prompt text. `None` for plain-text requests, which keep
++    /// byte-identical routing keys. See `ChatCompletionRequest::cache_partition`.
++    pub nontext_digest: Option<u64>,
+ }
+ 
+ impl CachePartition<'_> {
+@@ -87,9 +96,10 @@ impl CachePartition<'_> {
+     /// engines treat an empty salt or adapter as absent, so it must not
+     /// split the request off from the shared unpartitioned cache.
+     pub fn is_empty(&self) -> bool {
+-        [self.cache_salt, self.extra_key, self.lora_path]
+-            .iter()
+-            .all(|field| field.is_none_or(str::is_empty))
++        self.nontext_digest.is_none()
++            && [self.cache_salt, self.extra_key, self.lora_path]
++                .iter()
++                .all(|field| field.is_none_or(str::is_empty))
+     }
+ }
+ 
+diff --git a/crates/protocols/src/completion.rs b/crates/protocols/src/completion.rs
+index 45db06c..94964f8 100644
+--- a/crates/protocols/src/completion.rs
++++ b/crates/protocols/src/completion.rs
+@@ -227,6 +227,8 @@ impl GenerationRequest for CompletionRequest {
+             cache_salt: self.other.get("cache_salt").and_then(Value::as_str),
+             extra_key: self.other.get("extra_key").and_then(Value::as_str),
+             lora_path: self.lora_path.as_deref(),
++            // Text-only protocol: no non-text content parts or template kwargs.
++            nontext_digest: None,
+         }
+     }
+ 
+diff --git a/crates/protocols/src/generate.rs b/crates/protocols/src/generate.rs
+index 49d73ab..cecdd5b 100644
+--- a/crates/protocols/src/generate.rs
++++ b/crates/protocols/src/generate.rs
+@@ -222,6 +222,9 @@ impl GenerationRequest for GenerateRequest {
+             extra_key: self.extra_key.as_deref(),
+             // Either name identifies the adapter the engine namespaces by.
+             lora_path: self.lora_path.as_deref().or(self.lora_id.as_deref()),
++            // Non-text digest is a chat-protocol concept (typed content parts
++            // + chat_template_kwargs); this protocol carries no such fields.
++            nontext_digest: None,
+         }
+     }
+ 
+diff --git a/crates/protocols/src/messages.rs b/crates/protocols/src/messages.rs
+index cb4c1dc..874acdf 100644
+--- a/crates/protocols/src/messages.rs
++++ b/crates/protocols/src/messages.rs
+@@ -124,6 +124,8 @@ impl GenerationRequest for CreateMessageRequest {
+             cache_salt: self.other.get("cache_salt").and_then(Value::as_str),
+             extra_key: self.other.get("extra_key").and_then(Value::as_str),
+             lora_path: self.other.get("lora_path").and_then(Value::as_str),
++            // Multimodal digest not yet wired for this protocol; text only.
++            nontext_digest: None,
+         }
+     }
+ 
+diff --git a/model_gateway/src/policies/cache_aware.rs b/model_gateway/src/policies/cache_aware.rs
+index b444fdf..b225e5c 100644
+--- a/model_gateway/src/policies/cache_aware.rs
++++ b/model_gateway/src/policies/cache_aware.rs
+@@ -5490,6 +5490,7 @@ mod tests {
+             cache_salt: Some(salt),
+             extra_key: None,
+             lora_path: None,
++            nontext_digest: None,
+         })
+     }
+ 
+diff --git a/model_gateway/src/policies/cache_namespace.rs b/model_gateway/src/policies/cache_namespace.rs
+index fcc0a70..ab35ccd 100644
+--- a/model_gateway/src/policies/cache_namespace.rs
++++ b/model_gateway/src/policies/cache_namespace.rs
+@@ -88,6 +88,16 @@ impl CacheNamespace {
+                 None => hasher.update(&[0u8]),
+             }
+         }
++        // Non-text content (image/audio/video) and chat_template_kwargs: the
++        // request carries these pre-digested to a u64 so the namespace splits
++        // on them without any client bytes reaching the trees or gossip.
++        match partition.nontext_digest {
++            Some(digest) => {
++                hasher.update(&[1u8]);
++                hasher.update(&digest.to_le_bytes());
++            }
++            None => hasher.update(&[0u8]),
++        }
+         Some(Self(hasher.digest()))
+     }
+ 
+@@ -164,9 +174,39 @@ mod tests {
+             cache_salt,
+             extra_key,
+             lora_path,
++            nontext_digest: None,
+         }
+     }
+ 
++    #[test]
++    fn nontext_digest_splits_the_namespace() {
++        // A non-text digest alone partitions the request (images / template
++        // kwargs), and distinct digests are distinct namespaces -- the only
++        // position (position 0) that splits requests sharing a text prefix.
++        let only_digest = CachePartition {
++            nontext_digest: Some(0xABCD),
++            ..CachePartition::default()
++        };
++        assert!(!only_digest.is_empty());
++        let a = CacheNamespace::derive(&only_digest).unwrap();
++        let b = CacheNamespace::derive(&CachePartition {
++            nontext_digest: Some(0x1234),
++            ..CachePartition::default()
++        })
++        .unwrap();
++        assert_ne!(a, b);
++        // The digest is independent of the string fields: folding it in moves
++        // the namespace even when salt/extra_key/lora are identical.
++        let salted = CacheNamespace::derive(&partition(Some("s"), None, None)).unwrap();
++        let salted_plus_digest = CacheNamespace::derive(&CachePartition {
++            cache_salt: Some("s"),
++            nontext_digest: Some(0xABCD),
++            ..CachePartition::default()
++        })
++        .unwrap();
++        assert_ne!(salted, salted_plus_digest);
++    }
++
+     #[test]
+     fn unpartitioned_requests_have_no_namespace() {
+         assert_eq!(CacheNamespace::derive(&CachePartition::default()), None);
+diff --git a/model_gateway/src/routers/grpc/common/stages/worker_selection.rs b/model_gateway/src/routers/grpc/common/stages/worker_selection.rs
+index bde7b3e..a5043db 100644
+--- a/model_gateway/src/routers/grpc/common/stages/worker_selection.rs
++++ b/model_gateway/src/routers/grpc/common/stages/worker_selection.rs
+@@ -1781,6 +1781,7 @@ mod tests {
+                 cache_salt: Some(salt),
+                 extra_key: None,
+                 lora_path: None,
++                nontext_digest: None,
+             })
+         };
+         let selected = |ctx: &DispatchContext| match ctx.workers.as_ref().unwrap() {
+diff --git a/model_gateway/tests/routing/cache_namespace_routing_test.rs b/model_gateway/tests/routing/cache_namespace_routing_test.rs
+index 5e67c8b..be1f3a5 100644
+--- a/model_gateway/tests/routing/cache_namespace_routing_test.rs
++++ b/model_gateway/tests/routing/cache_namespace_routing_test.rs
+@@ -46,6 +46,7 @@ fn salted(salt: &str) -> Option<CacheNamespace> {
+         cache_salt: Some(salt),
+         extra_key: None,
+         lora_path: None,
++        nontext_digest: None,
+     })
+ }
+ 
