@@ -1,0 +1,138 @@
+{
+  "router": "http://127.0.0.1:8888",
+  "tag": "aibrix-random-completions",
+  "prefixes": 60,
+  "seeds": 5,
+  "endpoint": "completions",
+  "headers": {
+    "routing-strategy": "random"
+  },
+  "fields": {
+    "none": {
+      "mean_coloc": 0.513,
+      "stdev": 0.075,
+      "ci95": [
+        0.447,
+        0.58
+      ],
+      "mean_baseline": 0.517,
+      "n_seeds": 5,
+      "per_seed": [
+        0.45,
+        0.6,
+        0.5,
+        0.6,
+        0.417
+      ],
+      "victim_replica_spread": [
+        {
+          "mock-8bc8948d-4krj2": 31,
+          "mock-8bc8948d-9n8qj": 29
+        },
+        {
+          "mock-8bc8948d-4krj2": 37,
+          "mock-8bc8948d-9n8qj": 23
+        },
+        {
+          "mock-8bc8948d-4krj2": 34,
+          "mock-8bc8948d-9n8qj": 26
+        },
+        {
+          "mock-8bc8948d-4krj2": 21,
+          "mock-8bc8948d-9n8qj": 39
+        },
+        {
+          "mock-8bc8948d-4krj2": 32,
+          "mock-8bc8948d-9n8qj": 28
+        }
+      ],
+      "probe_replica_spread": [
+        {
+          "mock-8bc8948d-4krj2": 22,
+          "mock-8bc8948d-9n8qj": 38
+        },
+        {
+          "mock-8bc8948d-4krj2": 33,
+          "mock-8bc8948d-9n8qj": 27
+        },
+        {
+          "mock-8bc8948d-4krj2": 28,
+          "mock-8bc8948d-9n8qj": 32
+        },
+        {
+          "mock-8bc8948d-4krj2": 25,
+          "mock-8bc8948d-9n8qj": 35
+        },
+        {
+          "mock-8bc8948d-4krj2": 31,
+          "mock-8bc8948d-9n8qj": 29
+        }
+      ]
+    },
+    "salt": {
+      "mean_coloc": 0.5,
+      "stdev": 0.109,
+      "ci95": [
+        0.404,
+        0.596
+      ],
+      "mean_baseline": 0.505,
+      "n_seeds": 5,
+      "per_seed": [
+        0.383,
+        0.567,
+        0.5,
+        0.667,
+        0.383
+      ],
+      "victim_replica_spread": [
+        {
+          "mock-8bc8948d-4krj2": 31,
+          "mock-8bc8948d-9n8qj": 29
+        },
+        {
+          "mock-8bc8948d-4krj2": 31,
+          "mock-8bc8948d-9n8qj": 29
+        },
+        {
+          "mock-8bc8948d-4krj2": 29,
+          "mock-8bc8948d-9n8qj": 31
+        },
+        {
+          "mock-8bc8948d-4krj2": 29,
+          "mock-8bc8948d-9n8qj": 31
+        },
+        {
+          "mock-8bc8948d-4krj2": 24,
+          "mock-8bc8948d-9n8qj": 36
+        }
+      ],
+      "probe_replica_spread": [
+        {
+          "mock-8bc8948d-4krj2": 28,
+          "mock-8bc8948d-9n8qj": 32
+        },
+        {
+          "mock-8bc8948d-4krj2": 31,
+          "mock-8bc8948d-9n8qj": 29
+        },
+        {
+          "mock-8bc8948d-4krj2": 33,
+          "mock-8bc8948d-9n8qj": 27
+        },
+        {
+          "mock-8bc8948d-4krj2": 31,
+          "mock-8bc8948d-9n8qj": 29
+        },
+        {
+          "mock-8bc8948d-4krj2": 29,
+          "mock-8bc8948d-9n8qj": 31
+        }
+      ]
+    }
+  },
+  "fresh_per_field": true,
+  "seed_base": 30000,
+  "settle_s": 0.0,
+  "shuffle_probes": true
+}

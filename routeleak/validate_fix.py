@@ -27,15 +27,33 @@ FIELDS = ("none", "image", "chat_template_kwargs", "lora_path", "extra_key", "sa
 
 async def run(a):
     backends = a.backends.split(",")
+    fields = [f for f in a.fields.split(",") if f]
+    headers = dict(h.split(":", 1) for h in a.header)
+    headers = {k.strip(): v.strip() for k, v in headers.items()}
     out = {"router": a.router, "tag": a.tag, "prefixes": a.prefixes,
-           "seeds": a.seeds, "fields": {}}
+           "seeds": a.seeds, "endpoint": a.endpoint, "headers": headers,
+           "fields": {}}
+    # --fresh-per-field: every (field, seed) measurement draws its own prefixes.
+    # Routers whose prefix index persists across measurements (Ray's detached
+    # prefix-tree actor, SGLang's radix tree) otherwise see the same text again
+    # in the next field, and stale entries from earlier measurements can attach
+    # that text to more than one replica.
+    out["fresh_per_field"] = a.fresh_per_field
+    out["seed_base"] = a.seed_base
+    out["settle_s"] = a.settle
+    out["shuffle_probes"] = a.shuffle_probes
     async with httpx.AsyncClient() as c:
-        for v in FIELDS:
-            rates, baselines = [], []
+        for fi, v in enumerate(fields):
+            rates, baselines, spreads, pspreads = [], [], [], []
             for s in range(a.seeds):
+                seed = a.seed_base + (1000 * (fi + 1) if a.fresh_per_field else 0) + s
                 r = await measure(c, a.router, backends, a.endpoint, v, a.prefixes,
                                   a.prefix_words, a.concurrency, a.attack_concurrency,
-                                  a.model, control=False, seed=s)
+                                  a.model, control=False, seed=seed,
+                                  extra_headers=headers, settle=a.settle,
+                                  shuffle_probes=a.shuffle_probes)
+                spreads.append(r["replica_spread"])
+                pspreads.append(r.get("probe_replica_spread"))
                 if not math.isnan(r["co_location_rate"]):
                     rates.append(r["co_location_rate"])
                     baselines.append(r["baseline"])
@@ -50,9 +68,12 @@ async def run(a):
                     "mean_baseline": round(statistics.fmean(baselines), 3),
                     "n_seeds": len(rates),
                     "per_seed": [round(x, 3) for x in rates],
+                    "victim_replica_spread": spreads,
+                    "probe_replica_spread": pspreads,
                 }
             else:
-                out["fields"][v] = {"mean_coloc": None, "note": "no measurements"}
+                out["fields"][v] = {"mean_coloc": None, "note": "no measurements",
+                                    "victim_replica_spread": spreads}
     print(json.dumps(out, indent=2))
     if a.save:
         with open(a.save, "w") as f:
@@ -71,6 +92,18 @@ def main():
     ap.add_argument("--concurrency", type=int, default=16)
     ap.add_argument("--attack-concurrency", type=int, default=1)
     ap.add_argument("--seeds", type=int, default=5)
+    ap.add_argument("--fields", default=",".join(FIELDS),
+                    help="comma list of --vary fields (default: the SMG study's six)")
+    ap.add_argument("--fresh-per-field", action="store_true",
+                    help="draw new prefixes for every (field, seed) measurement")
+    ap.add_argument("--seed-base", type=int, default=0,
+                    help="offset added to every seed (keeps runs on one router disjoint)")
+    ap.add_argument("--shuffle-probes", action="store_true",
+                    help="send the probes in random order (needed for round-robin controls)")
+    ap.add_argument("--settle", type=float, default=0.0,
+                    help="seconds to wait between victim priming and the probes")
+    ap.add_argument("--header", action="append", default=[],
+                    help="extra 'Name: value' header on every request (repeatable)")
     ap.add_argument("--save", default="")
     asyncio.run(run(ap.parse_args()))
 

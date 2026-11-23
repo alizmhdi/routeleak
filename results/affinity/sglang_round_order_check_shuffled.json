@@ -1,0 +1,57 @@
+{
+  "router": "http://127.0.0.1:9203",
+  "tag": "rr-order-shuffled",
+  "prefixes": 60,
+  "seeds": 3,
+  "endpoint": "completions",
+  "headers": {},
+  "fields": {
+    "none": {
+      "mean_coloc": 0.534,
+      "stdev": 0.047,
+      "ci95": [
+        0.48,
+        0.587
+      ],
+      "mean_baseline": 0.5,
+      "n_seeds": 3,
+      "per_seed": [
+        0.567,
+        0.567,
+        0.467
+      ],
+      "victim_replica_spread": [
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        }
+      ],
+      "probe_replica_spread": [
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        }
+      ]
+    }
+  },
+  "fresh_per_field": true,
+  "seed_base": 90000,
+  "settle_s": 0.0,
+  "shuffle_probes": true
+}

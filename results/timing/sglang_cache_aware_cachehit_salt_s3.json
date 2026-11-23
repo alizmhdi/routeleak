@@ -1,0 +1,1 @@
+{"top1_accuracy": 0.05, "chance": 0.083, "mean_rank_of_victim": 6.85, "victim_warm_med_ms": 54.2, "other_cold_med_ms": 54.1, "trials": 40, "K": 12, "salt": true, "tag": "sglang-cache_aware-salt-s3"}

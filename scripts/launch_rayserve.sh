@@ -21,7 +21,7 @@ sleep 2
 # connection that launched it closing.
 setsid "$PY" routeleak/rayserve_app.py \
   --model "$MODEL" --router "$ROUTER" --replicas "$REPLICAS" \
-  --num-gpus "$NUM_GPUS" --port "$PORT" \
+  --num-gpus "$NUM_GPUS" --port "$PORT" --gpu-mem "${GPU_MEM:-0.45}" \
   < /dev/null > "logs/rayserve_${ROUTER}.log" 2>&1 &
 echo "launching ray serve (router=$ROUTER replicas=$REPLICAS num_gpus=$NUM_GPUS) pid=$!"
 

@@ -1,0 +1,1 @@
+{"top1_accuracy": 0.0, "chance": 0.083, "mean_rank_of_victim": 6.92, "victim_warm_med_ms": 63.2, "other_cold_med_ms": 63.0, "trials": 40, "K": 12, "salt": true, "tag": "vllm-cache_aware-salt-s3"}

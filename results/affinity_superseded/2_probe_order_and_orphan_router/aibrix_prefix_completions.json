@@ -1,0 +1,92 @@
+{
+  "router": "http://127.0.0.1:8888",
+  "tag": "aibrix-prefix-cache-completions",
+  "prefixes": 60,
+  "seeds": 5,
+  "endpoint": "completions",
+  "headers": {
+    "routing-strategy": "prefix-cache"
+  },
+  "fields": {
+    "none": {
+      "mean_coloc": 1.0,
+      "stdev": 0.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "mean_baseline": 0.5,
+      "n_seeds": 5,
+      "per_seed": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "victim_replica_spread": [
+        {
+          "mock-8bc8948d-4krj2": 30,
+          "mock-8bc8948d-9n8qj": 30
+        },
+        {
+          "mock-8bc8948d-4krj2": 30,
+          "mock-8bc8948d-9n8qj": 30
+        },
+        {
+          "mock-8bc8948d-4krj2": 30,
+          "mock-8bc8948d-9n8qj": 30
+        },
+        {
+          "mock-8bc8948d-4krj2": 31,
+          "mock-8bc8948d-9n8qj": 29
+        },
+        {
+          "mock-8bc8948d-4krj2": 30,
+          "mock-8bc8948d-9n8qj": 30
+        }
+      ]
+    },
+    "salt": {
+      "mean_coloc": 1.0,
+      "stdev": 0.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "mean_baseline": 0.5,
+      "n_seeds": 5,
+      "per_seed": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "victim_replica_spread": [
+        {
+          "mock-8bc8948d-4krj2": 31,
+          "mock-8bc8948d-9n8qj": 29
+        },
+        {
+          "mock-8bc8948d-4krj2": 30,
+          "mock-8bc8948d-9n8qj": 30
+        },
+        {
+          "mock-8bc8948d-4krj2": 31,
+          "mock-8bc8948d-9n8qj": 29
+        },
+        {
+          "mock-8bc8948d-4krj2": 30,
+          "mock-8bc8948d-9n8qj": 30
+        },
+        {
+          "mock-8bc8948d-4krj2": 30,
+          "mock-8bc8948d-9n8qj": 30
+        }
+      ]
+    }
+  },
+  "fresh_per_field": true,
+  "seed_base": 10000
+}

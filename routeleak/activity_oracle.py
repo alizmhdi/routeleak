@@ -56,17 +56,46 @@ def rand_doc(rng, n):
                     for _ in range(n))
 
 
+# COMPLETE switches every request from "close at the first stream event" (the default,
+# as in all earlier runs) to "read the stream to [DONE]": victims then finish their
+# max_tokens generations, and a probe's time is its full 1-token completion, counted only
+# if a generated token actually arrived. Set from --complete in main().
+COMPLETE = False
+HEADERS = {}  # extra request headers for every client (--header), e.g. AIBrix routing-strategy
+
+
 async def ttft(c, url, model, prompt, salt, max_tokens=1):
-    """Time-to-first-token of a single streamed completion."""
+    """Default: time to the first nonterminal stream event of a streamed completion.
+    With COMPLETE: time until [DONE], or None if no generated text arrived."""
     body = {"model": model, "prompt": prompt, "max_tokens": max_tokens,
             "temperature": 0, "stream": True, "cache_salt": salt}
     t0 = time.perf_counter()
+    got_text = False
     async with c.stream("POST", f"{url}/v1/completions", json=body) as r:
         r.raise_for_status()
         async for line in r.aiter_lines():
-            if line.startswith("data:") and "[DONE]" not in line:
+            if not line.startswith("data:"):
+                continue
+            if "[DONE]" in line:
+                if COMPLETE:
+                    return (time.perf_counter() - t0) if got_text else None
+                continue
+            if not COMPLETE:
                 return time.perf_counter() - t0
+            try:
+                chunk = json.loads(line[5:].strip())
+                if any(ch.get("text") for ch in chunk.get("choices", [])):
+                    got_text = True
+            except ValueError:
+                pass
     return None
+
+
+def atk_salt(a, rng):
+    """Fresh attacker salt per probe (default), or one fixed tenant salt (--attacker-salt).
+    The RNG is consumed either way so a seed yields the same victim schedule."""
+    fresh = f"atk-{rng.getrandbits(48):x}"
+    return a.attacker_salt or fresh
 
 
 async def victim_worker(c, url, model, prefix, salt, words, max_tokens, rng, stop):
@@ -172,8 +201,8 @@ async def run(a):
     # at the CLIENT (connection pool); any contention we measure is then server-side.
     vlim = httpx.Limits(max_connections=128, max_keepalive_connections=128)
     alim = httpx.Limits(max_connections=8, max_keepalive_connections=8)
-    async with httpx.AsyncClient(timeout=180, limits=vlim) as cv, \
-               httpx.AsyncClient(timeout=180, limits=alim) as ca:
+    async with httpx.AsyncClient(timeout=180, limits=vlim, headers=HEADERS) as cv, \
+               httpx.AsyncClient(timeout=180, limits=alim, headers=HEADERS) as ca:
         # Shared public prefix P (what every tenant of this app sends).
         P = "SYSTEM/" + rand_doc(rng, a.prefix_words)
         # warm + teach the router the P->replica affinity
@@ -209,8 +238,7 @@ async def run(a):
             rng.shuffle(probes)
             tt = {}
             for kind, prompt in probes:
-                tt[kind] = await ttft(ca, a.url, a.model, prompt,
-                                      f"atk-{rng.getrandbits(48):x}")
+                tt[kind] = await ttft(ca, a.url, a.model, prompt, atk_salt(a, rng))
                 await asyncio.sleep(a.probe_gap)
 
             stop.set()
@@ -240,11 +268,14 @@ async def run_membership(a):
     the cache-content channel fully closed by the salt."""
     rng = random.Random(a.seed)
     murls = [u for u in a.metrics.split(",") if u]
+    # --candidate-file: draw the K candidates of each trial from a pool of real prompts
+    # (JSON {"prompts": [...]}) instead of random words; probes and victim suffixes as before.
+    pool = json.load(open(a.candidate_file))["prompts"] if a.candidate_file else None
     recs = []
     vlim = httpx.Limits(max_connections=128, max_keepalive_connections=128)
     alim = httpx.Limits(max_connections=8, max_keepalive_connections=8)
-    async with httpx.AsyncClient(timeout=180, limits=vlim) as cv, \
-               httpx.AsyncClient(timeout=180, limits=alim) as ca:
+    async with httpx.AsyncClient(timeout=180, limits=vlim, headers=HEADERS) as cv, \
+               httpx.AsyncClient(timeout=180, limits=alim, headers=HEADERS) as ca:
         for i in range(5):
             await ttft(ca, a.url, a.model, rand_doc(rng, 40), f"warm{i}")
         noise_stop = asyncio.Event()
@@ -253,7 +284,10 @@ async def run_membership(a):
             random.Random(rng.random()), noise_stop)) for _ in range(a.noise_conc)]
 
         for t in range(a.rounds):
-            cands = ["CAND/" + rand_doc(rng, a.prefix_words) for _ in range(a.candidates)]
+            if pool:
+                cands = rng.sample(pool, a.candidates)
+            else:
+                cands = ["CAND/" + rand_doc(rng, a.prefix_words) for _ in range(a.candidates)]
             victim = rng.randrange(a.candidates)
             vsalt = f"victim-{rng.getrandbits(48):x}"
             stop = asyncio.Event()
@@ -275,7 +309,7 @@ async def run_membership(a):
             times = [None] * a.candidates
             for k in order:
                 times[k] = await ttft(ca, a.url, a.model, cands[k] + " Guess: " + rand_doc(rng, 4),
-                                      f"atk-{rng.getrandbits(48):x}")
+                                      atk_salt(a, rng))
                 await asyncio.sleep(a.probe_gap)
 
             stop.set()
@@ -314,8 +348,8 @@ async def run_covert(a):
     vlim = httpx.Limits(max_connections=128, max_keepalive_connections=128)
     alim = httpx.Limits(max_connections=8, max_keepalive_connections=8)
     bits = [rng.randrange(2) for _ in range(a.rounds)]
-    async with httpx.AsyncClient(timeout=180, limits=vlim) as cv, \
-               httpx.AsyncClient(timeout=180, limits=alim) as ca:
+    async with httpx.AsyncClient(timeout=180, limits=vlim, headers=HEADERS) as cv, \
+               httpx.AsyncClient(timeout=180, limits=alim, headers=HEADERS) as ca:
         P = "SYSTEM/" + rand_doc(rng, a.prefix_words)
         for i in range(5):
             await ttft(ca, a.url, a.model, rand_doc(rng, 40), f"warm{i}")
@@ -437,7 +471,22 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--tag", default="activity")
     ap.add_argument("--out", default="")
+    ap.add_argument("--attacker-salt", default="",
+                    help="use this one salt for every probe (identity-bound tenant) "
+                         "instead of a fresh salt per probe")
+    ap.add_argument("--candidate-file", default="",
+                    help="membership: JSON {'prompts': [...]} pool; each trial samples K real prompts")
+    ap.add_argument("--header", action="append", default=[],
+                    help="extra request header 'Name: value' (repeatable)")
+    ap.add_argument("--complete", action="store_true",
+                    help="read every stream to [DONE]: victims finish their generations and "
+                         "probes time a full 1-token completion (default: first stream event)")
     a = ap.parse_args()
+    global COMPLETE
+    COMPLETE = a.complete
+    for h in a.header:
+        k, v = h.split(":", 1)
+        HEADERS[k.strip()] = v.strip()
     if a.mode == "covert":
         summary = asyncio.run(run_covert(a))
         rows = []

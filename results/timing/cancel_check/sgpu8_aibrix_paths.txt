@@ -1,0 +1,24 @@
+launched backend 1 on :8001 gpu=0 pid=385784
+launched backend 2 on :8002 gpu=1 pid=385786
+backend 1 up on :8001
+backend 2 up on :8002
+all 2 backends up
+deployment.apps/qwen-a created
+deployment.apps/qwen-b created
+service/qwen created
+deployment "qwen-a" successfully rolled out
+deployment "qwen-b" successfully rolled out
+nodeport url http://172.18.0.2:32675
+{"url": "http://127.0.0.1:8001", "n": 16, "headers": {"routing-strategy": "prefix-cache"}, "before": [0.0, 0.0], "probe_ms_before": [44.4, 10.5, 10.0, 9.8], "after": {"0.2s": {"running": [0.0, 0.0], "probe_ms": [11.9, 11.2]}, "1.0s": {"running": [0.0, 0.0], "probe_ms": [14.9, 12.9]}, "3.0s": {"running": [0.0, 0.0], "probe_ms": [15.2, 13.4]}}}
+{"url": "http://127.0.0.1:8001", "n": 16, "headers": {"routing-strategy": "random"}, "before": [0.0, 0.0], "probe_ms_before": [28.8, 13.5, 13.2, 12.8], "after": {"0.2s": {"running": [0.0, 0.0], "probe_ms": [13.2, 12.5]}, "1.0s": {"running": [0.0, 0.0], "probe_ms": [13.5, 12.6]}, "3.0s": {"running": [0.0, 0.0], "probe_ms": [14.3, 12.8]}}}
+{"url": "http://127.0.0.1:8888", "n": 16, "headers": {"routing-strategy": "prefix-cache"}, "before": [0.0, 0.0], "probe_ms_before": [33.4, 17.6, 17.1, 16.9], "after": {"0.2s": {"running": [8.0, 8.0], "probe_ms": [23.6, 21.7]}, "1.0s": {"running": [0.0, 0.0], "probe_ms": [18.4, 16.3]}, "3.0s": {"running": [0.0, 0.0], "probe_ms": [19.5, 18.4]}}}
+{"url": "http://127.0.0.1:8888", "n": 16, "headers": {"routing-strategy": "random"}, "before": [0.0, 0.0], "probe_ms_before": [31.2, 18.7, 24.7, 21.0], "after": {"0.2s": {"running": [7.0, 9.0], "probe_ms": [20.0, 21.0]}, "1.0s": {"running": [0.0, 0.0], "probe_ms": [16.1, 17.3]}, "3.0s": {"running": [0.0, 0.0], "probe_ms": [19.3, 16.2]}}}
+{"url": "http://172.18.0.2:32675", "n": 16, "headers": {"routing-strategy": "prefix-cache"}, "before": [0.0, 0.0], "probe_ms_before": [27.9, 14.5, 13.9, 17.7], "after": {"0.2s": {"running": [0.0, 0.0], "probe_ms": [16.9, 18.8]}, "1.0s": {"running": [0.0, 0.0], "probe_ms": [22.4, 16.6]}, "3.0s": {"running": [0.0, 0.0], "probe_ms": [22.4, 17.1]}}}
+{"url": "http://172.18.0.2:32675", "n": 16, "headers": {"routing-strategy": "random"}, "before": [0.0, 0.0], "probe_ms_before": [27.9, 20.1, 17.8, 22.1], "after": {"0.2s": {"running": [0.0, 0.0], "probe_ms": [16.7, 16.6]}, "1.0s": {"running": [0.0, 0.0], "probe_ms": [17.7, 21.5]}, "3.0s": {"running": [0.0, 0.0], "probe_ms": [24.4, 17.9]}}}
+DIAG_DONE 13:24:06
+13:21:15 ray default seed 3 done
+13:21:38 ray battery done
+13:21:38 BATTERY_DONE ray
+RAY_FOLLOWUP_DONE 13:21:38
+
+[exited with code 0]

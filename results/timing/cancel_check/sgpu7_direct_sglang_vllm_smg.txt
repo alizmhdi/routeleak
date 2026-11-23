@@ -1,0 +1,7 @@
+{"url": "http://127.0.0.1:8001", "n": 16, "headers": {}, "before": [0.0, 0.0], "probe_ms_before": [25.9, 12.6, 12.0, 11.9], "after": {"0.2s": {"running": [0.0, 0.0], "probe_ms": [14.5, 13.4]}, "1.0s": {"running": [0.0, 0.0], "probe_ms": [14.5, 13.8]}, "3.0s": {"running": [0.0, 0.0], "probe_ms": [15.0, 15.9]}}}
+== sglang
+{"url": "http://127.0.0.1:9203", "n": 16, "headers": {}, "before": [0.0, 0.0], "probe_ms_before": [24.4, 14.2, 14.0, 13.9], "after": {"0.2s": {"running": [0.0, 0.0], "probe_ms": [15.8, 15.1]}, "1.0s": {"running": [0.0, 0.0], "probe_ms": [15.5, 15.1]}, "3.0s": {"running": [0.0, 0.0], "probe_ms": [15.4, 15.6]}}}
+== vllm
+{"url": "http://127.0.0.1:9203", "n": 16, "headers": {}, "before": [0.0, 0.0], "probe_ms_before": [30.1, 17.5, 17.4, 17.4], "after": {"0.2s": {"running": [0.0, 0.0], "probe_ms": [19.4, 19.4]}, "1.0s": {"running": [0.0, 0.0], "probe_ms": [20.0, 19.8]}, "3.0s": {"running": [0.0, 0.0], "probe_ms": [20.2, 19.9]}}}
+== smg
+{"url": "http://127.0.0.1:9203", "n": 16, "headers": {}, "before": [0.0, 0.0], "probe_ms_before": [24.7, 15.7, 12.9, 14.2], "after": {"0.2s": {"running": [0.0, 0.0], "probe_ms": [13.1, 14.5]}, "1.0s": {"running": [0.0, 0.0], "probe_ms": [14.3, 13.2]}, "3.0s": {"running": [0.0, 0.0], "probe_ms": [14.1, 15.0]}}}

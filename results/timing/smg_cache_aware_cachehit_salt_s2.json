@@ -1,0 +1,1 @@
+{"top1_accuracy": 0.1, "chance": 0.083, "mean_rank_of_victim": 5.45, "victim_warm_med_ms": 53.3, "other_cold_med_ms": 53.3, "trials": 40, "K": 12, "salt": true, "tag": "smg-cache_aware-salt-s2"}

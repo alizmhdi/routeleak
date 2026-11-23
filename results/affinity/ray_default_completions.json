@@ -1,0 +1,126 @@
+{
+  "router": "http://127.0.0.1:8610",
+  "tag": "ray-default-completions",
+  "prefixes": 60,
+  "seeds": 5,
+  "endpoint": "completions",
+  "headers": {},
+  "fields": {
+    "none": {
+      "mean_coloc": 0.533,
+      "stdev": 0.018,
+      "ci95": [
+        0.517,
+        0.549
+      ],
+      "mean_baseline": 0.503,
+      "n_seeds": 5,
+      "per_seed": [
+        0.533,
+        0.567,
+        0.517,
+        0.533,
+        0.517
+      ],
+      "victim_replica_spread": [
+        {
+          "r2vtmwpk": 32,
+          "ezj9xx90": 28
+        },
+        {
+          "ezj9xx90": 34,
+          "r2vtmwpk": 26
+        },
+        {
+          "r2vtmwpk": 31,
+          "ezj9xx90": 29
+        },
+        {
+          "ezj9xx90": 28,
+          "r2vtmwpk": 32
+        },
+        {
+          "ezj9xx90": 29,
+          "r2vtmwpk": 31
+        }
+      ],
+      "probe_replica_spread": [
+        {
+          "r2vtmwpk": 60
+        },
+        {
+          "ezj9xx90": 60
+        },
+        {
+          "r2vtmwpk": 60
+        },
+        {
+          "r2vtmwpk": 60
+        },
+        {
+          "r2vtmwpk": 60
+        }
+      ]
+    },
+    "salt": {
+      "mean_coloc": 0.487,
+      "stdev": 0.06,
+      "ci95": [
+        0.434,
+        0.539
+      ],
+      "mean_baseline": 0.508,
+      "n_seeds": 5,
+      "per_seed": [
+        0.483,
+        0.483,
+        0.567,
+        0.517,
+        0.383
+      ],
+      "victim_replica_spread": [
+        {
+          "ezj9xx90": 29,
+          "r2vtmwpk": 31
+        },
+        {
+          "ezj9xx90": 31,
+          "r2vtmwpk": 29
+        },
+        {
+          "r2vtmwpk": 34,
+          "ezj9xx90": 26
+        },
+        {
+          "ezj9xx90": 29,
+          "r2vtmwpk": 31
+        },
+        {
+          "r2vtmwpk": 23,
+          "ezj9xx90": 37
+        }
+      ],
+      "probe_replica_spread": [
+        {
+          "ezj9xx90": 60
+        },
+        {
+          "r2vtmwpk": 60
+        },
+        {
+          "r2vtmwpk": 60
+        },
+        {
+          "r2vtmwpk": 60
+        },
+        {
+          "r2vtmwpk": 60
+        }
+      ]
+    }
+  },
+  "fresh_per_field": true,
+  "seed_base": 30000,
+  "settle_s": 0.0,
+  "shuffle_probes": true
+}

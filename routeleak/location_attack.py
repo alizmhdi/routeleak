@@ -150,13 +150,15 @@ async def read_audit(c, backends, key="prompt_sha"):
 
 
 async def send_all(c, router, endpoint, prefixes, salt, model, concurrency,
-                   vary="salt", side="victim"):
+                   vary="salt", side="victim", extra_headers=None):
     sem = asyncio.Semaphore(concurrency)
     path = PATHS[endpoint]
 
     async def one(i, prefix):
         async with sem:
-            headers = {}
+            # extra_headers: deployment-level headers sent by every client, e.g.
+            # AIBrix's `routing-strategy` policy selector. Same on both sides.
+            headers = dict(extra_headers or {})
             if vary == "routing_header":
                 # Same per-trial routing key on both sides -> if the router honors it,
                 # victim and attacker co-locate DESPITE distinct prefixes.
@@ -186,7 +188,8 @@ def verdict_for(vary, rate, baseline, margin=0.2):
 
 async def measure(c, router, backends, endpoint="chat", vary="salt", prefixes=40,
                   prefix_words=120, concurrency=16, attack_conc=1, model="mock",
-                  control=False, seed=0, margin=0.2):
+                  control=False, seed=0, margin=0.2, extra_headers=None, settle=0.0,
+                  shuffle_probes=False):
     """Measure co-location for a single `vary` field. Returns a result dict.
 
     Reusable core shared by the CLI and scan_router.py so the whole framework
@@ -198,17 +201,25 @@ async def measure(c, router, backends, endpoint="chat", vary="salt", prefixes=40
 
     await reset(c, backends)
     await send_all(c, router, endpoint, prefs, "tenant_victim", model, concurrency,
-                   vary, "victim")
+                   vary, "victim", extra_headers)
     vmap = await read_audit(c, backends, match_key)
     await reset(c, backends)
+    if settle:
+        # let the victim burst drain from the router's view of replica load
+        await asyncio.sleep(settle)
     if vary == "routing_header":
         atk = [f"attacker-fresh-{i} " + rand_doc(rng, prefix_words) for i in range(prefixes)]
     elif control:
         atk = [f"control-fresh-{i} " + rand_doc(rng, prefix_words) for i in range(prefixes)]
     else:
-        atk = prefs
+        atk = list(prefs)
+    if shuffle_probes:
+        # Probe in random order. Replaying the victim's order lets a strict
+        # round-robin counter put the i-th probe on the i-th victim's replica,
+        # which looks like affinity but is only order alignment.
+        rng.shuffle(atk)
     await send_all(c, router, endpoint, atk, "tenant_attacker", model,
-                   attack_conc or concurrency, vary, "attacker")
+                   attack_conc or concurrency, vary, "attacker", extra_headers)
     amap = await read_audit(c, backends, match_key)
 
     shared = [s for s in vmap if s in amap]
@@ -220,6 +231,7 @@ async def measure(c, router, backends, endpoint="chat", vary="salt", prefixes=40
     return {
         "vary": vary, "endpoint": endpoint, "measured": len(shared), "prefixes": prefixes,
         "replica_spread": dict(dist), "replicas_used": len(dist),
+        "probe_replica_spread": dict(collections.Counter(amap.values())),
         "co_location_rate": round(rate, 3), "baseline": round(baseline, 3),
         "leak": bool(rate > baseline + margin),
         "verdict": verdict_for(vary, rate, baseline, margin),

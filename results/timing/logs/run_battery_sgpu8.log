@@ -1,0 +1,42 @@
+11:50:25 ray prefix seed 1 done
+11:53:56 ray prefix seed 2 done
+11:57:28 ray prefix seed 3 done
+11:58:31 ray default seed 1 done
+11:58:31 ray default seed 2 done
+11:58:31 ray default seed 3 done
+11:58:54 ray battery done
+11:58:54 BATTERY_DONE ray
+0 MiB
+0 MiB
+launched backend 1 on :8001 gpu=0 pid=331664
+launched backend 2 on :8002 gpu=1 pid=331666
+backend 1 up on :8001
+backend 2 up on :8002
+all 2 backends up
+engines pids 331664 331666
+configmap/qwen-forward-src created
+deployment.apps/qwen-a created
+deployment.apps/qwen-b created
+service/qwen created
+Waiting for deployment "qwen-a" rollout to finish: 0 of 1 updated replicas are available...
+deployment "qwen-a" successfully rolled out
+deployment "qwen-b" successfully rolled out
+12:08:55 aibrix prefix-cache seed 1 done
+12:17:55 aibrix prefix-cache seed 2 done
+12:26:58 aibrix prefix-cache seed 3 done
+12:30:40 aibrix random seed 1 done
+12:34:20 aibrix random seed 2 done
+12:38:08 aibrix random seed 3 done
+12:38:08 aibrix battery done
+12:46:21 smg cache_aware seed 1 done
+12:54:35 smg cache_aware seed 2 done
+13:02:54 smg cache_aware seed 3 done
+13:06:30 smg round_robin seed 1 done
+13:10:05 smg round_robin seed 2 done
+13:13:45 smg round_robin seed 3 done
+13:13:45 smg battery done
+13:13:45 BATTERY_DONE aibrix smg
+deployment.apps "qwen-a" deleted from default namespace
+deployment.apps "qwen-b" deleted from default namespace
+service "qwen" deleted from default namespace
+SGPU8_DRIVER_DONE 13:13:45

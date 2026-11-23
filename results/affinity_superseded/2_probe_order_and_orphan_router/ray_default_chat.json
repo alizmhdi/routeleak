@@ -1,0 +1,236 @@
+{
+  "router": "http://127.0.0.1:8610",
+  "tag": "ray-default-chat",
+  "prefixes": 60,
+  "seeds": 5,
+  "endpoint": "chat",
+  "headers": {},
+  "fields": {
+    "none": {
+      "mean_coloc": 0.49,
+      "stdev": 0.017,
+      "ci95": [
+        0.475,
+        0.505
+      ],
+      "mean_baseline": 0.501,
+      "n_seeds": 5,
+      "per_seed": [
+        0.483,
+        0.483,
+        0.517,
+        0.5,
+        0.467
+      ],
+      "victim_replica_spread": [
+        {
+          "20uw16zf": 29,
+          "2f9qfgwg": 31
+        },
+        {
+          "20uw16zf": 29,
+          "2f9qfgwg": 31
+        },
+        {
+          "2f9qfgwg": 29,
+          "20uw16zf": 31
+        },
+        {
+          "2f9qfgwg": 30,
+          "20uw16zf": 30
+        },
+        {
+          "2f9qfgwg": 32,
+          "20uw16zf": 28
+        }
+      ],
+      "probe_replica_spread": [
+        {
+          "20uw16zf": 60
+        },
+        {
+          "20uw16zf": 60
+        },
+        {
+          "20uw16zf": 60
+        },
+        {
+          "2f9qfgwg": 60
+        },
+        {
+          "20uw16zf": 60
+        }
+      ]
+    },
+    "salt": {
+      "mean_coloc": 0.507,
+      "stdev": 0.034,
+      "ci95": [
+        0.477,
+        0.537
+      ],
+      "mean_baseline": 0.503,
+      "n_seeds": 5,
+      "per_seed": [
+        0.483,
+        0.5,
+        0.567,
+        0.467,
+        0.517
+      ],
+      "victim_replica_spread": [
+        {
+          "20uw16zf": 31,
+          "2f9qfgwg": 29
+        },
+        {
+          "2f9qfgwg": 30,
+          "20uw16zf": 30
+        },
+        {
+          "20uw16zf": 26,
+          "2f9qfgwg": 34
+        },
+        {
+          "20uw16zf": 28,
+          "2f9qfgwg": 32
+        },
+        {
+          "20uw16zf": 29,
+          "2f9qfgwg": 31
+        }
+      ],
+      "probe_replica_spread": [
+        {
+          "2f9qfgwg": 60
+        },
+        {
+          "2f9qfgwg": 60
+        },
+        {
+          "2f9qfgwg": 60
+        },
+        {
+          "20uw16zf": 60
+        },
+        {
+          "2f9qfgwg": 60
+        }
+      ]
+    },
+    "image": {
+      "mean_coloc": 0.53,
+      "stdev": 0.019,
+      "ci95": [
+        0.513,
+        0.547
+      ],
+      "mean_baseline": 0.503,
+      "n_seeds": 5,
+      "per_seed": [
+        0.567,
+        0.517,
+        0.533,
+        0.517,
+        0.517
+      ],
+      "victim_replica_spread": [
+        {
+          "2f9qfgwg": 26,
+          "20uw16zf": 34
+        },
+        {
+          "2f9qfgwg": 29,
+          "20uw16zf": 31
+        },
+        {
+          "2f9qfgwg": 28,
+          "20uw16zf": 32
+        },
+        {
+          "2f9qfgwg": 29,
+          "20uw16zf": 31
+        },
+        {
+          "2f9qfgwg": 31,
+          "20uw16zf": 29
+        }
+      ],
+      "probe_replica_spread": [
+        {
+          "20uw16zf": 60
+        },
+        {
+          "20uw16zf": 60
+        },
+        {
+          "20uw16zf": 60
+        },
+        {
+          "20uw16zf": 60
+        },
+        {
+          "2f9qfgwg": 60
+        }
+      ]
+    },
+    "chat_template_kwargs": {
+      "mean_coloc": 0.527,
+      "stdev": 0.025,
+      "ci95": [
+        0.505,
+        0.549
+      ],
+      "mean_baseline": 0.503,
+      "n_seeds": 5,
+      "per_seed": [
+        0.483,
+        0.55,
+        0.533,
+        0.517,
+        0.55
+      ],
+      "victim_replica_spread": [
+        {
+          "2f9qfgwg": 29,
+          "20uw16zf": 31
+        },
+        {
+          "2f9qfgwg": 27,
+          "20uw16zf": 33
+        },
+        {
+          "2f9qfgwg": 32,
+          "20uw16zf": 28
+        },
+        {
+          "2f9qfgwg": 29,
+          "20uw16zf": 31
+        },
+        {
+          "2f9qfgwg": 33,
+          "20uw16zf": 27
+        }
+      ],
+      "probe_replica_spread": [
+        {
+          "2f9qfgwg": 60
+        },
+        {
+          "20uw16zf": 60
+        },
+        {
+          "2f9qfgwg": 60
+        },
+        {
+          "20uw16zf": 60
+        },
+        {
+          "2f9qfgwg": 60
+        }
+      ]
+    }
+  },
+  "fresh_per_field": true,
+  "seed_base": 20000
+}

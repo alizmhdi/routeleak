@@ -1,0 +1,23 @@
+{
+  "router": "sglang-0.3.2-scoped",
+  "url": "http://127.0.0.1:9203",
+  "time": "2026-11-23T11:13:47",
+  "endpoints": {
+    "chat": {
+      "path": "/v1/chat/completions",
+      "http_status": 200,
+      "reached_backend": true,
+      "salt_sent": "salt-check-chat-1074df68",
+      "salt_received": "salt-check-chat-1074df68",
+      "salt_preserved": true
+    },
+    "completions": {
+      "path": "/v1/completions",
+      "http_status": 200,
+      "reached_backend": true,
+      "salt_sent": "salt-check-completions-03b9e10a",
+      "salt_received": "salt-check-completions-03b9e10a",
+      "salt_preserved": true
+    }
+  }
+}

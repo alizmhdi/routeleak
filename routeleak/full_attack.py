@@ -53,12 +53,12 @@ async def ttft(c, url, model, prefix, nonce, endpoint="completions", salt=None):
     return None
 
 
-async def run(url, model, endpoint, K, trials, words, gap, prime_reps, seed, salt=False):
+async def run(url, model, endpoint, K, trials, words, gap, prime_reps, seed, salt=False, headers=None):
     rng = random.Random(seed)
     correct = 0
     ranks = []
     warm_ttfts, cold_ttfts = [], []
-    async with httpx.AsyncClient(timeout=120) as c:
+    async with httpx.AsyncClient(timeout=120, headers=headers or {}) as c:
         # warm up CUDA graphs
         for _ in range(5):
             await ttft(c, url, model, rand_doc(rng, 40), "warm", endpoint)
@@ -116,9 +116,13 @@ async def main():
                     help="victim & attacker use distinct correct cache_salts "
                          "(control: cache channel should close -> accuracy ~chance)")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--header", action="append", default=[],
+                    help="extra request header 'Name: value' (repeatable), e.g. AIBrix routing-strategy")
     a = ap.parse_args()
+    headers = dict(h.split(":", 1) for h in a.header)
+    headers = {k.strip(): v.strip() for k, v in headers.items()}
     res = await run(a.url, a.model, a.endpoint, a.candidates, a.trials, a.words,
-                    a.gap, a.prime_reps, a.seed, a.salt)
+                    a.gap, a.prime_reps, a.seed, a.salt, headers)
     res["tag"] = a.tag
     print(json.dumps(res))
 

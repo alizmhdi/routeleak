@@ -1,0 +1,4 @@
+scoped core: /home/yizhuoliang/cs699/build/sglang_router_scoped/sglang_router/sglang_router_rs.abi3.so
+stock core: /home/yizhuoliang/cs699/.venv/lib/python3.12/site-packages/sglang_router/sglang_router_rs.abi3.so
+placement stock done 11:13:45
+placement scoped done 11:15:26
