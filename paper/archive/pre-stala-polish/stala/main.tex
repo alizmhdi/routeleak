@@ -1,0 +1,92 @@
+% STALA 2027 submission (NDSS co-located workshop).
+% Double-blind: no author names. Body limit is 8 pages, excluding references.
+% Official class: ../ndss/IEEEtran.cls (NDSS 2027 IEEEtran).
+\documentclass[conference]{../ndss/IEEEtran}
+\usepackage{cite}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setsansfont{Helvetica}
+\setmonofont{Menlo}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
+\definecolor{rsTeal}{HTML}{007C78}
+\definecolor{rsBlue}{HTML}{3479B4}
+\definecolor{rsOrange}{HTML}{CC6435}
+\definecolor{rsGray}{HTML}{646B73}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../figures/}}
+% acmart figure descriptions; unused in IEEE layout.
+\newcommand{\Description}[1]{}
+\newcommand{\sys}{ReplicaScope}
+\newcommand{\shared}{\textsc{Shared}}
+\newcommand{\fresh}{\textsc{Fresh}}
+\pagestyle{plain}
+
+\title{ReplicaScope: Prompt-Directed Placement Side Channels\\
+in Multi-Tenant LLM Serving}
+
+% Anonymous for review. Restore the author block only for the camera-ready.
+\author{\IEEEauthorblockN{Anonymous Submission}}
+
+\IEEEoverridecommandlockouts
+\makeatletter\def\@IEEEpubidpullup{6.5\baselineskip}\makeatother
+\IEEEpubid{\parbox{\columnwidth}{
+		Network and Distributed System Security (NDSS) Symposium 2027\\
+		22--26 March 2027, Seoul, Republic of Korea\\
+		ISBN 978-1-970672-09-1\\
+		https://dx.doi.org/10.14722/ndss.2027.23xxxx\\
+		www.ndss-symposium.org
+}
+\hspace{\columnsep}\makebox[\columnwidth]{}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Cache-aware replica routers place LLM requests near reusable prompt prefixes.
+Per-tenant cache salts restrict which key--value blocks a request can reuse,
+but a router that ignores those salts can still use a shared prefix to place
+mutually distrustful tenants on the same replica. We investigate whether this
+placement affinity remains observable after engine-level cache isolation is
+enabled.
+We present ReplicaScope, a differential audit and timing-measurement framework
+that separates request forwarding, replica placement, and externally
+observable leakage. On two replicas running Qwen2.5-1.5B-Instruct, distinct
+salts reduce 12-candidate cache-timing identification to 2.5--10\% across four
+router/policy configurations (8.3\% random guessing). Yet SGLang router 0.3.2
+retains a prefix-selective contention signal: activity AUC is 1.000 for a
+shared-prefix probe and 0.542 for a fresh-prefix control. With sustained
+victim load, 10-candidate identification succeeds in 40/40 trials; on vLLM
+router 0.1.17 it succeeds in only 6/40.
+Separately, real SMG router binaries over recording backends expose image-
+and template-dependent routing-key omissions. Extending the leading cache
+namespace reduces co-location from 1.000 to 0.557 and 0.510, respectively,
+while preserving identical-request affinity.
+\end{abstract}
+
+\input{../sections/01-introduction}
+\input{../sections/02-background}
+\input{../sections/03-threat-model}
+\input{../sections/04-design}
+\input{../sections/05-evaluation}
+\input{../sections/06-discussion}
+\input{../sections/07-related-work}
+
+\section{Conclusion}
+ReplicaScope shows that engine-level cache salting and replica-placement
+isolation are distinct properties. In the tested salt-blind SGLang router,
+prefix affinity supports contention-based activity inference and candidate
+identification after cross-salt cache reuse is disabled. The weaker vLLM
+results show that this exposure depends on the routing policy and workload.
+A separate SMG case study demonstrates why namespace discriminators must
+precede the prompt prefix, while also delimiting what a placement fix proves.
+Serving-stack security should therefore evaluate field preservation,
+namespace alignment, and observable contention separately.
+
+\bibliographystyle{IEEEtran}
+\bibliography{../refs}
+
+\end{document}

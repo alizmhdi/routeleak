@@ -1,0 +1,73 @@
+\section{Introduction}
+\label{sec:intro}
+An LLM service often hosts many applications on a pool of replicas of the
+same model. Requests from one application may repeat a system instruction,
+a document preamble, or a conversation prefix. Reusing the corresponding
+key--value (KV) states avoids recomputing that prefix, as exploited by
+PagedAttention and SGLang's RadixAttention~\cite{pagedattention,sglang_paper}. A cache-aware router
+extends this optimization across replicas: it favors the worker expected
+to hold a matching prefix, rather than treating all workers as
+interchangeable~\cite{preble,sglang_router,vllm_router,rayserve}.
+
+The same optimization links placement to prior requests. Consider two
+customers of an application that uses a public system prompt $P$. Each
+customer has a separate cache salt, so their requests cannot reuse each
+other's KV blocks. If the router indexes affinity using only $P$, however,
+both customers can still be directed to the same worker. A probe that misses
+the victim's cache may nevertheless wait behind the victim's work. The
+cache namespace has separated stored state; the scheduling and compute
+resources remain shared.
+
+Prior attacks establish that cache hits can reveal prompt information
+through response timing~\cite{promptpeek,earlybird,inputsnatch,gu_auditing}.
+Salting addresses this particular reuse mechanism by incorporating a
+request namespace into the cache key~\cite{vllm_prefix}. This leaves a separate
+systems question: \emph{when a router uses prompt affinity across tenant
+boundaries, what can an API client learn even if the engine correctly
+separates the tenants' caches?} Answering it requires distinguishing three
+observations: whether an isolation field reaches the engine, whether two
+requests share a replica, and whether that sharing creates a usable timing
+signal. None alone establishes the other two.
+
+We build \sys\ to make those distinctions explicit. Its audit harness
+compares requests before and after forwarding, measures replica placement
+using recording backends, and evaluates attacks using only the probe
+client's response timing on real engines. Controlled changes to salts,
+prefixes, routing policies, and victim load separate cache-content
+fingerprinting from contention-based inference.
+
+Our experiments show two different outcomes. Without salt,
+12-candidate cache-timing identification succeeds in 60/60 trials on each
+of the two tested cache-aware routers. With distinct salts, that attack
+falls near its 1/12 guessing baseline. Contention behaves differently:
+on SGLang router 0.3.2, a probe sharing the victim's prefix separates
+active and idle rounds perfectly in the measured sample, while a
+fresh-prefix probe has AUC 0.542. Under sustained victim load, choosing
+the slowest of ten candidate probes identifies the victim's candidate in
+40/40 trials. On vLLM router 0.1.17, the same identification rule succeeds
+in 6/40 trials. We therefore treat prefix-selective contention as a
+measured, policy-dependent exposure, rather than an inevitable property
+of all cache-aware routers.
+
+A second case study examines alignment between routing keys and request
+semantics. In a salt-aware SMG build, same-text requests that vary in image
+content or chat-template parameters retain deterministic affinity. A
+patch includes those fields in the leading cache namespace. Running the
+actual stock and patched routers over recording backends reduces
+co-location from 1.000 to 0.557 for images and to 0.510 for template
+parameters. This result validates a change in placement behavior; it does
+not establish engine cache correctness or eliminate resource contention.
+
+The paper makes three contributions:
+\begin{itemize}
+\item \textbf{A layered problem statement and audit design.} We separate
+field preservation, placement affinity, and observable inference, making
+the security boundary and evidence required for each claim explicit.
+\item \textbf{A controlled evaluation of leakage after engine salting.}
+We compare cache timing, activity inference, and candidate identification
+across two routers and two policies, including prime-only, load-sensitivity,
+and background-traffic controls.
+\item \textbf{A validated routing-key repair and bounded defense analysis.}
+We demonstrate namespace-first discrimination in real SMG binaries and
+explain which placement and resource-isolation questions remain open.
+\end{itemize}

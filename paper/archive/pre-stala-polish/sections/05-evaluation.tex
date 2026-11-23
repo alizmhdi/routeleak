@@ -1,0 +1,259 @@
+\section{Evaluation}
+\label{sec:eval}
+We organize the evaluation around four questions:
+(1) Does salt suppress the cache-content baseline?
+(2) Does shared-prefix activity remain observable?
+(3) How do victim load and background traffic affect the signal?
+(4) Does namespace-first repair change the intended placement behavior?
+We analyze the completed experiments using a common set of metrics and
+uncertainty estimates.
+
+\subsection{Setup and measurement}
+\label{sec:setup}
+\paragraph{Real-engine experiments.}
+The recorded testbed is a two-GPU NVIDIA L40S host with two vLLM 0.11.0
+engines serving Qwen2.5-1.5B-Instruct~\cite{qwen25}, one engine per GPU. The launch script
+sets an 8,192-token context limit and GPU-memory utilization of 0.45.
+We compare \texttt{sglang-router} 0.3.2 and \texttt{vllm-router} 0.1.17,
+each with \texttt{cache\_aware} and \texttt{round\_robin} policies. These
+are version-specific measurements, not claims about current releases.
+All contention experiments use \texttt{/v1/completions}, a path that
+preserves the salt in the tested configuration. We refer to the router
+packages as SGLang and vLLM below; the engines are vLLM in both cases.
+
+\paragraph{Workloads.}
+The cache-content baseline uses $K=12$ random 600-word prefixes, one victim
+priming request, and one probe per candidate: 60 trials without salt and
+40 with distinct salts. Activity and contention identification use random
+400-word prefixes and fresh 200-word victim suffixes. The default active
+workload has eight concurrent victim workers, with 0.8\,s ramp-up and
+0.8\,s drain waits and a 0.05\,s gap between probes. Probe order is
+randomized. Word counts describe the generator input, not token counts.
+These are controlled synthetic workloads; public application prompts
+motivate the threat model but are not the evaluated corpus.
+
+\paragraph{Timing semantics.}
+The scripts call their measurement time-to-first-token (TTFT), but return
+on the first nonterminal \texttt{data:} event without checking for a
+nonempty generated token. We therefore report \emph{time to first stream
+event}. Victim requests specify up to 128 output tokens, but the client
+also closes each victim stream at its first event. The measured active
+workload is repeated streaming-request contention, not a verified set
+of completed 128-token generations. The measurements support an
+end-to-end timing effect; they do not separate queueing, prefill, decode,
+router CPU, and cancellation costs.
+
+\paragraph{Statistics and evidence granularity.}
+Activity runs contain 60 paired rounds (35 active, 25 idle). We recompute
+AUCs from the raw rounded per-round timings and use 3,000 paired-row
+bootstrap samples for percentile 95\% intervals on AUCs and their
+difference. Sampling preserves the shared/fresh pairing within a round.
+The intervals assume exchangeable rounds and do not capture independent
+run-to-run variation. Complete empirical separation yields a degenerate
+$[1,1]$ bootstrap interval; it is not a population-level guarantee.
+Candidate accuracy plots use 95\% Wilson intervals. Unsalted and salted
+cache-content artifacts contain summaries, while contention activity and
+identification files retain per-round observations. The per-candidate
+latency vectors are not retained in the identification output.
+
+\subsection{Salting suppresses cache-content identification}
+\label{sec:cache-results}
+Figure~\ref{fig:fingerprint} compares the same $K=12$ task with and without
+salting. Without salt, both cache-aware routers identify the candidate in
+60/60 trials. Round-robin yields 36/60 (SGLang) and 33/60 (vLLM). The latter
+are control measurements, not random guessing: they remain well above the
+1/12 candidate baseline because a probe can still reach a worker holding
+the victim's cached prefix.
+
+With distinct salts, the corresponding counts are 2/40 and 4/40 for
+cache-aware routing, and 1/40 and 3/40 for round-robin. These observations
+are compatible with chance-level candidate identification in this small
+sample. Salted victim-candidate and other-candidate median latencies also
+nearly coincide: 53.9/54.1\,ms for SGLang cache-aware and 62.7/62.7\,ms for
+vLLM cache-aware. These controls support suppression of the tested
+cache-reuse oracle. They do not establish absence of all timing channels.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_fingerprint}
+\caption{Cache-content identification ($K=12$). Points show observed top-1
+accuracy; whiskers are 95\% Wilson intervals. CA denotes cache-aware and
+RR round-robin. Unsalted and salted runs have 60 and 40 trials,
+respectively; the dotted line is random guessing (1/12).}
+\Description{Four router-policy groups compare cache-content identification with no salt and with distinct salts. Both cache-aware unsalted runs achieve one, while salted runs range from 0.025 to 0.100.}
+\label{fig:fingerprint}
+\end{figure}
+
+\subsection{A prefix-selective activity signal remains}
+\label{sec:activity-results}
+On SGLang cache-aware routing, the \shared\ probe has median latency
+129.0\,ms during victim activity and 35.3\,ms while idle.
+Figure~\ref{fig:latency} shows the full empirical distributions: all
+observed active \shared\ latencies exceed the idle ones. The \fresh\
+probe changes little (35.7\,ms active versus 35.9\,ms idle).
+This produces $A_S=1.000$, $A_F=0.542$, and
+$\Delta_{\mathrm{prefix}}=0.458$.
+The idle \shared\ probe is not markedly faster than \fresh, which is
+consistent with the salted cache-content control. Idle latency equality
+alone would not verify that every probe is a cache miss.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_latency}
+\caption{Raw latency distributions on SGLang cache-aware routing with
+distinct salts (35 active and 25 idle rounds). Solid curves denote active
+rounds; dashed curves denote idle rounds. Only the shared-prefix active
+probe exhibits a large rightward shift in this run.}
+\Description{Empirical cumulative distributions show a shared-prefix active latency near 129 milliseconds, versus approximately 35 milliseconds for shared idle and both fresh-prefix states.}
+\label{fig:latency}
+\end{figure}
+
+Figure~\ref{fig:activity} compares all four configurations. Under
+round-robin, both probe types separate active and idle rounds with AUC
+1.000; their difference is zero. This is strong activity leakage with no
+measured shared-prefix advantage in this experiment. On vLLM cache-aware
+routing, AUC is 0.869 for \shared\ and 0.762 for \fresh. The smaller
+difference is 0.106, with a paired bootstrap interval of
+$[-0.066,0.277]$, compared with $[0.312,0.608]$ for SGLang. Thus
+this run does not establish a positive vLLM prefix advantage. It is consistent with load spreading, but the timing
+contrast alone does not isolate a particular policy implementation detail.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_activity}
+\caption{Activity inference with distinct salts, 60 paired rounds per
+configuration. (a) AUC for shared- and fresh-prefix probes. (b) Their
+paired difference measures prefix selectivity in this workload.
+Whiskers show recomputed 95\% paired-row bootstrap intervals. Round-robin
+retains activity leakage in both probes; it removes the measured prefix
+advantage, not all timing leakage.}
+\Description{AUC estimates for four configurations compare shared and fresh prefixes. SGLang cache-aware has the largest difference, 0.458; vLLM cache-aware has a difference of 0.106; both round-robin differences are zero.}
+\label{fig:activity}
+\end{figure*}
+
+\subsection{Identifying a candidate requires stronger affinity}
+\label{sec:ident-results}
+We next choose one of $K=10$ fresh candidate prefixes each trial and keep
+victim workers active on that candidate while all ten probes run.
+The slowest-probe rule succeeds in 40/40 SGLang cache-aware trials
+(Figure~\ref{fig:membership}). Its 95\% Wilson interval is
+$[0.912,1.000]$. The victim-candidate median is 126.0\,ms, compared with
+35.5\,ms for the per-trial other-candidate medians. A prime-only
+victim reduces success to 2/40, despite teaching the router the candidate.
+This contrast supports dependence on sustained activity rather than just
+a retained prefix entry.
+
+On vLLM cache-aware routing, sustained-load identification succeeds in
+6/40 trials; the prime-only control succeeds in 4/40. Neither provides
+strong evidence of a useful ten-way oracle at this sample size. An
+activity signal therefore does not imply reliable candidate identification.
+The measurements show that the stronger attack works in one evaluated
+configuration, not on every router that exhibits prefix affinity.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_membership}
+\caption{Contention-based candidate identification with distinct salts
+($K=10$, 40 trials per condition). Labels give correct/total counts;
+whiskers are 95\% Wilson intervals. The prime-only control omits sustained
+victim load. Random guessing is 0.10.}
+\Description{SGLang with victim load identifies 40 of 40 candidates; its prime-only control identifies 2 of 40. vLLM identifies 6 of 40 with load and 4 of 40 with priming only.}
+\label{fig:membership}
+\end{figure}
+
+\subsection{Sensitivity to load and background traffic}
+\label{sec:sensitivity-results}
+\paragraph{Victim concurrency.}
+Figure~\ref{fig:sensitivity} varies the number of victim workers across
+1, 2, 4, and 8, with 30 rounds per setting. SGLang's median active
+\shared\ latency increases from 40.3 to 53.9, 70.5, and 131.2\,ms;
+the idle median stays near 36\,ms. AUC is 0.975, 0.844, 1.000, and
+1.000. The latency shift grows with concurrency, but discrimination is
+not monotonic: variability lowers AUC at two workers. The one-worker
+result describes a continuously issuing worker, not detection of a
+single isolated victim request.
+
+vLLM's active median varies more modestly, from 44.2 to 48.8\,ms, with
+AUCs between 0.778 and 0.941. Its fresh-probe AUCs in these runs are
+0.882, 0.920, 0.932, and 0.803, often comparable to \shared. Thus the
+sensitivity sweep supports a general load signal there more clearly
+than prompt-directed selectivity.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_sensitivity}
+\caption{Load sensitivity under cache-aware routing with distinct salts.
+(a) Shared-prefix activity AUC with paired-row bootstrap intervals;
+each point uses 30 rounds. (b) Median shared-prefix latency, separating
+active and idle rounds. SGLang's latency shift grows with victim
+concurrency, while its AUC is non-monotonic. These curves alone do not
+measure prefix selectivity; the text also reports fresh-probe controls.}
+\Description{Two panels show activity AUC and latency for one, two, four, and eight concurrent victim workers. SGLang latency rises with workers but AUC dips at two. vLLM latency changes less.}
+\label{fig:sensitivity}
+\end{figure*}
+
+\paragraph{Four background workers.}
+With four additional workers issuing fresh-prefix requests, SGLang retains
+$A_S=1.000$ in 40 rounds, with active/idle \shared\ medians of
+128.1/41.9\,ms. However, $A_F$ also rises to 0.709, so the point-estimate
+prefix gap narrows to 0.291. For vLLM, the corresponding AUCs are
+0.909/0.702, with \shared\ medians 65.3/45.7\,ms. This is evidence that
+the measured activity signal persists under one synthetic background
+workload. It does not establish robustness across production traffic
+mixes, network conditions, or independently selected runs.
+
+\paragraph{Supplementary communication experiment.}
+A colluding sender modulates load while a receiver probes the shared
+prefix. The SGLang run summary reports zero errors over 60 bits in
+62.4\,s, or 0.962\,bit/s excluding calibration. A six-measurement preamble
+sets the threshold, with calibration medians 34.5/129.4\,ms. The configured
+ramp and drain waits are 0.5/0.4\,s. Because the slot includes measured
+request duration, it is not a constant-length slot; only a summary, not
+per-bit traces, is retained. We therefore report this as a proof of
+concept for load-modulated communication, not a capacity estimate or a
+controlled exclusion of synchronization effects. Zero errors in 60 bits
+also does not imply a zero population error rate.
+
+\subsection{Real-router validation of namespace repair}
+\label{sec:fix-results}
+The second case study compares stock and patched SMG binaries built from
+commit \texttt{96f8bd0} with \texttt{openai-protocol} 1.14.0. Both use
+\texttt{cache\_aware} over two recording backends. Each field has five
+seeds and 60 prefix pairs per seed. Images and template parameters are
+varied under a \emph{common} cache salt to isolate those fields; the
+separate salt condition changes the salt itself. The image payloads are
+routing-test sentinels, not valid images processed by a vision model.
+The experiment measures router selection, not multimodal inference.
+
+Figure~\ref{fig:fix} shows each seed-level co-location rate and its mean.
+We recompute 95\% Student $t$ intervals over the five recorded seed rates
+($t_{4,0.975}=2.776$), which are stored rounded to three decimals. These
+intervals describe variation across seeds; five seeds remain a small
+sample. Stock image and template conditions both have $C=1.000$. The
+patch reduces them to 0.557 ($[0.477,0.636]$) and 0.510
+($[0.447,0.573]$), respectively. Both intervals include the uniform 0.5
+reference. This supports a substantial reduction from deterministic
+affinity, rather than proving exact equality with independent placement.
+Identical-request affinity
+remains 1.000 in both binaries. Already-namespaced LoRA, extra-key, and
+salt conditions remain near the uniform reference rather than changing
+from deterministic affinity.
+
+The patch therefore changes the intended routing discrimination without
+losing affinity in the identical-request control. We do not measure
+throughput, cache-hit ratio, valid-image inference, or salted contention
+on this patched binary. In particular, the test does not demonstrate
+zero performance overhead or complete tenant isolation.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_fix}
+\caption{Stock versus patched SMG router binaries over recording backends.
+Small hollow points show five seed rates (60 prefix pairs each); large
+symbols and whiskers show the recomputed mean and 95\% Student $t$ interval.
+Namespace-first image/template discrimination removes deterministic
+affinity while identical-request affinity remains 1.000. The uniform 0.50
+line is a reference, not a fitted result or an isolation guarantee.}
+\Description{Stock co-location is one for identical requests, image changes, and template changes. The patch preserves identical-request affinity and reduces image/template co-location to 0.557 and 0.510. Other partitioned fields are near one half in both versions.}
+\label{fig:fix}
+\end{figure*}

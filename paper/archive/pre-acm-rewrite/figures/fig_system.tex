@@ -1,0 +1,79 @@
+% System design — colored end-to-end stack
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  >=Latex,
+  box/.style={draw=#1, fill=#1!14, rounded corners=3pt, align=center,
+              inner sep=5.5pt, minimum height=1.15cm, line width=1.0pt,
+              text=black!88},
+  arr/.style={-{Latex[length=1.9mm]}, line width=1.15pt, draw=black!45},
+  leak/.style={-{Latex[length=1.55mm]}, densely dashed, line width=1.0pt, draw=coral},
+  note/.style={font=\sffamily\scriptsize, align=left},
+]
+  \definecolor{sky}{HTML}{3D8BDB}
+  \definecolor{coral}{HTML}{E85D4C}
+  \definecolor{teal}{HTML}{0D7377}
+  \definecolor{amber}{HTML}{E9A825}
+  \definecolor{ink}{HTML}{1B2838}
+  \definecolor{cream}{HTML}{FBF8F3}
+  \definecolor{mint}{HTML}{2A9D8F}
+
+  % Soft panel
+  \fill[cream, rounded corners=5pt] (-0.4, -3.85) rectangle (8.15, 2.7);
+
+  % Title
+  \node[font=\sffamily\scriptsize\bfseries, text=ink!65] at (2.35, 2.4)
+    {API tenants (black-box TTFT)};
+
+  % Clients
+  \node[box=sky, minimum width=2.2cm] (vic) at (1.0, 1.55)
+    {\textbf{Victim}\\{\tiny salt $s_V$}};
+  \node[box=coral, minimum width=2.2cm] (atk) at (3.7, 1.55)
+    {\textbf{Attacker}\\{\tiny salt $s_A$}};
+
+  % Gateway
+  \node[box=amber, minimum width=4.9cm] (gw) at (2.35, 0.2)
+    {\textbf{Gateway / body forward}\\{\tiny must preserve \texttt{cache\_salt}}};
+
+  % Router
+  \node[box=teal, minimum width=4.9cm, minimum height=1.45cm] (rtr) at (2.35, -1.35)
+    {\textbf{Cache-aware router}\\[1pt]
+     {\tiny affinity index: prefix $\rightarrow$ replica}\\[-1pt]
+     {\tiny (\texttt{cache\_aware} / radix tree)}};
+
+  % Engines
+  \node[box=ink, minimum width=2.0cm, fill=ink!9] (r1) at (0.9, -3.05)
+    {\textbf{Replica $R_1$}\\{\tiny KV + salt}};
+  \node[box=ink, minimum width=2.0cm, fill=ink!9] (r2) at (3.8, -3.05)
+    {\textbf{Replica $R_2$}\\{\tiny KV + salt}};
+
+  \draw[arr, sky!75!black] (vic) -- (gw);
+  \draw[arr, coral!75!black] (atk) -- (gw);
+  \draw[arr, amber!75!black] (gw) -- (rtr);
+  \draw[arr, teal!75!black] (rtr) -- (r1);
+  \draw[arr, teal!75!black] (rtr) -- (r2);
+
+  % Right-side callouts — clear of the stack
+  \node[draw=coral, fill=coral!10, rounded corners=2.5pt, line width=0.85pt,
+        inner sep=4pt, text width=2.7cm, align=left, text=coral!85!black,
+        font=\sffamily\scriptsize] (n1) at (6.7, 0.2)
+    {\textbf{L1}\, salt-drop bug\\(SGLang chat)};
+  \node[draw=coral, fill=coral!10, rounded corners=2.5pt, line width=0.85pt,
+        inner sep=4pt, text width=2.7cm, align=left, text=coral!85!black,
+        font=\sffamily\scriptsize] (n2) at (6.7, -1.35)
+    {\textbf{L2}\, placement\\keyed on \emph{text}};
+  \node[draw=mint, fill=mint!12, rounded corners=2.5pt, line width=0.85pt,
+        inner sep=4pt, text width=2.7cm, align=left, text=mint!70!black,
+        font=\sffamily\scriptsize] (n3) at (6.7, -3.05)
+    {\textbf{L3}\, engine KV\\isolated by salt};
+
+  \draw[leak] (gw.east) -- (n1.west);
+  \draw[leak] (rtr.east) -- (n2.west);
+  \draw[-{Latex[length=1.55mm]}, densely dashed, line width=1.0pt, draw=mint]
+    ($(r1.east)!0.5!(r2.east)$) -- (n3.west);
+
+  % Bottom banner under replicas only (left half)
+  \node[draw=teal, fill=teal!9, rounded corners=2.5pt, line width=0.9pt,
+        inner sep=3.5pt, text width=4.9cm, align=center,
+        font=\sffamily\tiny, text=ink] at (2.35, -3.95)
+    {Isolation holds iff identity survives every hop};
+\end{tikzpicture}

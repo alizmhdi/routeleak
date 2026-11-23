@@ -1,0 +1,40 @@
+% Fig. 3: why the namespace marker must precede the text in a longest-prefix index.
+% Drawn at final size for \columnwidth.
+\providecommand{\figsmall}{\fontsize{6}{7}\selectfont}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,font=\sffamily\scriptsize,
+  dot/.style={circle,fill=#1,inner sep=0pt,minimum size=1.5mm},
+  leaf/.style={draw=#1,fill=#1!8,rounded corners=1.5pt,line width=.55pt,inner sep=1.8pt,font=\sffamily\figsmall,align=center},
+  edge/.style={line width=.8pt,draw=rsAxis},
+  hit/.style={line width=2.4pt,draw=rsOrange,line cap=round},
+  arr/.style={-{Latex[length=1.3mm,width=1.1mm]},line width=.6pt,draw=rsInkTwo}]
+% (a) text first ------------------------------------------------------------------
+\node[anchor=west,font=\sffamily\scriptsize\bfseries] at (-.1,2.42) {(a) Discriminator after the text: $K_R=x\,\Vert\,M$};
+\node[dot=rsInk] (ra) at (0,1.6) {};
+\node[dot=rsInk] (xa) at (4.3,1.6) {};
+\draw[hit] (ra) -- (xa);
+\node[above=1pt,font=\sffamily\figsmall] at ($(ra)!.5!(xa)$) {$x$: shared prompt prefix $P$ (hundreds of tokens)};
+\node[below=2pt,font=\sffamily\figsmall\bfseries,text=rsOrangeInk] at ($(ra)!.5!(xa)$) {probe's longest match $=|x|$};
+\draw[edge,draw=rsTealInk] (xa) -- ++(.55,.3) node[dot=rsTeal] (mv) {};
+\draw[edge,draw=rsOrangeInk] (xa) -- ++(.55,-.3) node[dot=rsOrange] (ma) {};
+\node[font=\sffamily\figsmall,text=rsTealInk,anchor=south] at ($(xa)!.55!(mv)+(-.05,.04)$) {$M_V$};
+\node[font=\sffamily\figsmall,text=rsOrangeInk,anchor=north] at ($(xa)!.55!(ma)+(-.05,-.04)$) {$M_A$};
+\node[leaf=rsTeal,anchor=west] at ($(mv)+(.12,0)$) (lv) {$R_1$ (victim)};
+\node[leaf=rsOrange,anchor=west] at ($(ma)+(.12,0)$) (la) {routed to $R_1$};
+\node[anchor=west,font=\sffamily\figsmall,text=rsInkTwo,align=left] at (6.65,1.6) {co-located:\\[-1pt]affinity crosses\\[-1pt]namespaces};
+% (b) namespace first ---------------------------------------------------------------
+\node[anchor=west,font=\sffamily\scriptsize\bfseries] at (-.1,.78) {(b) Namespace first: $K_R=M\,\Vert\,x$ (repair)};
+\node[dot=rsInk] (rb) at (0,-.05) {};
+\node[circle,draw=rsOrange,line width=1.2pt,inner sep=0pt,minimum size=2.9mm] at (rb) {};
+\draw[edge,draw=rsTealInk] (rb) -- ++(.55,.3) node[dot=rsTeal] (nv) {};
+\draw[edge,draw=rsOrangeInk] (rb) -- ++(.55,-.3) node[dot=rsOrange] (na) {};
+\node[font=\sffamily\figsmall,text=rsTealInk,anchor=south] at ($(rb)!.5!(nv)+(-.05,.04)$) {$M_V$};
+\node[font=\sffamily\figsmall,text=rsOrangeInk,anchor=north] at ($(rb)!.5!(na)+(-.05,-.04)$) {$M_A$};
+\node[dot=rsTeal] (xv) at (4.85,.25) {};
+\node[dot=rsAxis] (xb) at (4.85,-.35) {};
+\draw[edge,draw=rsInk,line width=.6pt] (nv) -- node[above=0pt,font=\sffamily\figsmall]{$x$ under the victim's namespace} (xv);
+\draw[edge,dash pattern=on 2pt off 1.5pt] (na) -- node[below=0pt,font=\sffamily\figsmall,text=rsInkTwo]{$x$ under the probe's namespace: new path} (xb);
+\node[leaf=rsTeal,anchor=west] at ($(xv)+(.12,0)$) {$R_1$ (victim)};
+\node[leaf=rsGray,anchor=west] at ($(xb)+(.12,0)$) {load balancing};
+\node[anchor=west,font=\sffamily\figsmall\bfseries,text=rsOrangeInk] at (.72,-.05) {probe's longest match $=0$ (root only)};
+\node[anchor=west,font=\sffamily\figsmall,text=rsInkTwo,align=left] at (6.65,-.05) {no cross-\\[-1pt]namespace pull};
+\end{tikzpicture}

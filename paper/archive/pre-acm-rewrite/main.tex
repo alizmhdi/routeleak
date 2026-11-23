@@ -1,0 +1,594 @@
+% ReplicaScope — workshop paper draft
+% Compile: pdflatex main && bibtex main && pdflatex main && pdflatex main
+\documentclass[11pt,twocolumn]{article}
+
+\usepackage[margin=0.7in]{geometry}
+\usepackage{times}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{xspace}
+\usepackage{url}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage[T1]{fontenc}
+\usepackage{caption}
+\usepackage[dvipsnames,svgnames,x11names]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit}
+\captionsetup{font=small,skip=4pt}
+\graphicspath{{figures/}}
+\setlist{nosep,leftmargin=*}
+
+\newcommand{\sys}{ReplicaScope\xspace}
+\newcommand{\ttft}{TTFT\xspace}
+\newcommand{\csalt}{\texttt{cache\_salt}\xspace}
+
+\title{\sys: Placement Side Channels Survive\\Correct Cache Salting in LLM Routers}
+
+\author{
+  Mahdi Alizadeh\\
+  \normalsize\textit{Workshop draft --- CS699 / Nov 2026}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Cache-aware LLM routers send each request to the replica most likely to hold its
+prefix in KV cache. Engine defenses such as per-tenant \csalt stop one tenant
+from \emph{reusing} another's cached blocks, and are widely assumed to restore
+isolation. We show they do not.
+
+Across four production routers (\texttt{sglang-router}, \texttt{vllm-router},
+Ray Serve, AIBrix) we find that co-location by shared prompt prefix is
+\emph{universal} to cache-aware routing and \emph{independent of the salt}.
+Under the default (unsalted) config this yields a black-box 20-way prefix
+fingerprinting attack at top-1 accuracy~$1.00$ through real engines. With the
+salt correctly honored, the cache-timing channel collapses to chance---but a
+\textbf{compute-contention channel} remains: the salt-blind router co-locates
+every tenant that shares a public system prompt onto one replica, and a
+co-resident attacker reads victim activity from its own probe \ttft{}
+(AUC~$1.00$, specificity gap~$+0.46$). Escalations recover \emph{which} of
+$K{=}10$ prompts the victim runs (top-1~$1.00$) and establish an error-free
+cross-tenant covert channel ($0.96$\,bit/s). The channel requires deterministic
+prefix$\to$replica pinning (strong on \texttt{sglang-router}, weak on
+\texttt{vllm-router}) and survives ambient multi-tenant noise.
+
+We further show that even salt-\emph{aware} routers leave engine-relevant
+fields (\texttt{image}, \texttt{chat\_template\_kwargs}) out of the routing
+key, reopening a placement channel; a corrected patch that folds them into the
+cache \emph{namespace} (prepended marker) drops co-location from $1.00$ to
+chance on a real patched \texttt{smg} binary, while preserving text-only
+affinity. No single mitigation closes every channel: shared-prefix contention
+is closed only by per-tenant replica partitioning, which sacrifices the
+cross-tenant cache reuse cache-aware routing exists to provide. Isolation in
+LLM serving is an end-to-end property of the whole stack, not of the engine alone.
+\end{abstract}
+
+% ------------------------------------------------------------------
+\section{Introduction}
+\label{sec:intro}
+
+Modern LLM serving stacks replicate a model across GPUs and place each request
+with a \emph{cache-aware router} that prefers the replica already holding the
+request's prompt prefix in KV cache~\cite{sglang_router,vllm_router,aibrix,rayserve}.
+This is a large performance win for shared system prompts, RAG prefixes, and
+multi-turn chat. It also makes a request's \emph{placement} a function of which
+prefixes other tenants recently sent.
+
+The security community has studied prefix-cache \emph{timing} attacks on a
+single shared engine~\cite{promptpeek2025,earlybird2024,inputsnatch2024,gu2025auditing}
+and proposed engine-level defenses---most prominently per-tenant
+\csalt~\cite{vllm_cache_salt}, plus SafeKV, PrefixWall, and
+KVGov~\cite{safekv2025,prefixwall2026,kvgov2026}. These defenses stop one
+tenant from getting a cache \emph{hit} on another's blocks. Upstream engineering
+has begun to mirror the salt in the router's affinity key as well, framed as a
+\emph{routing-efficiency} fix (``affinity the engine cannot
+serve'')~\cite{smg2435,llmd_docs,tinfoil2026}. The unspoken assumption is that
+once the salt is honored end-to-end, tenant isolation is restored.
+
+\textbf{We show that assumption is false.} Even when \csalt correctly partitions
+the engine cache---so an attacker's probe is \emph{always} a cold
+prefill---a cache-aware router that keys affinity on prefix \emph{text}
+still co-locates every tenant sharing a public system prompt onto the same
+replica. Co-residence turns GPU/batch contention into a targeted
+cross-tenant side channel: the attacker reads a chosen victim's activity,
+and under a strict radix-tree router even \emph{which} of $K$ candidate
+prompts the victim is running, from nothing but its own probe time-to-first-token
+(\ttft). The salt closes the cache-content channel and leaves the placement
+channel intact.
+
+This paper makes four contributions:
+
+\begin{enumerate}
+  \item \textbf{Cross-router placement audit.} We show co-location-by-prefix is
+    universal to cache-aware routing across \texttt{sglang-router},
+    \texttt{vllm-router}, Ray Serve, and AIBrix, and independent of the salt.
+    We also rediscover a shipped salt-\emph{drop} on SGLang chat/\texttt{/generate}
+    and a family of routing-key incompleteness bugs (image, template kwargs,
+    LoRA) that survive correct salting.
+  \item \textbf{Contention exploit under correct salt.} With the salt honored
+    end-to-end we demonstrate a black-box activity oracle (AUC~$1.00$), a
+    membership oracle (top-1~$1.00$ at $K{=}10$), and an error-free covert
+    channel ($0.96$\,bit/s) on \texttt{sglang-router}, with controls proving the
+    signal is co-residency rather than residual cache hits or global load.
+  \item \textbf{Attack$\times$defense matrix.} \csalt closes only the
+    cache-content channel; completing the routing key closes field-driven
+    placement leaks but not shared-prefix contention; only per-tenant replica
+    partitioning closes the contention channel---at the cost of the reuse the
+    router exists to provide.
+  \item \textbf{A real, validated fix for routing-key incompleteness.} We
+    patch \texttt{smg} to fold image and \texttt{chat\_template\_kwargs} into
+    the cache \emph{namespace} (prepended marker). An earlier, plausible
+    suffix-append patch compiled and unit-tested but was silent end-to-end;
+    only the real binary revealed that prefix-match radix routing ignores a
+    trailing discriminator. The corrected binary drops the leak from $1.00$
+    to chance while preserving text-only affinity.
+\end{enumerate}
+
+\sys is the accompanying differential audit toolkit (scanner, co-location
+probe, contention oracle, fix validator). Figure~\ref{fig:system} sketches the
+stack we audit; Figure~\ref{fig:threat} states the threat that survives
+correct salting. Our thesis is that \emph{tenant isolation in an LLM service
+is an end-to-end property of the serving stack}, not of the engine alone.
+
+% ------------------------------------------------------------------
+\section{Background and Threat Model}
+\label{sec:bg}
+
+\paragraph{Cache-aware routing.}
+A router maintains an affinity index (a text or token radix tree, or
+engine-reported KV state) mapping prompt prefixes to replicas. On each
+request it selects the replica with the longest matching prefix (subject to
+load), then updates the index. Policies such as \texttt{round\_robin} and
+\texttt{simple\_shuffle} do not use prompt content and serve as controls.
+
+\paragraph{Per-tenant \csalt.}
+vLLM (and SGLang equivalents) seed the first block hash with a
+client-supplied salt so two tenants with the same prompt text never share KV
+blocks~\cite{vllm_cache_salt}. Correct end-to-end salting requires the gateway
+and router to \emph{forward} the salt and, for routing efficiency, to
+\emph{key affinity} under it~\cite{smg2435}.
+
+\paragraph{Threat model.}
+The attacker is a co-tenant on a shared multi-tenant inference endpoint: it
+can send OpenAI-compatible requests and observe only its own responses and
+\ttft. It cannot read engine metrics, logs, or other tenants' traffic. The
+victim and attacker may share a \emph{public} system prompt (common for a
+hosted app or RAG template) while using distinct per-tenant salts. Single-tenant
+deployments are out of scope. We do not claim arbitrary secret-text extraction;
+the leaks are membership, activity, and timing of a chosen co-tenant.
+
+\paragraph{Name collision.}
+``LLM router'' also denotes \emph{model} routers that pick which model answers
+a query. We study \emph{replica} routers inside a serving cluster.
+
+\begin{figure*}[t]
+  \centering
+  \resizebox{0.92\textwidth}{!}{\input{figures/fig_system}}
+  \caption{End-to-end serving stack audited by \sys. Prompt-dependent state
+    lives at the gateway (L1), the router's affinity index (L2), and each
+    engine's salted KV cache (L3). Isolation fails if any layer drops or
+    ignores the tenant identity.}
+  \label{fig:system}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \resizebox{0.95\textwidth}{!}{\input{figures/fig_threat}}
+  \caption{Motivation. (a)~Per-tenant \csalt is intended to keep victim and
+    attacker in disjoint KV namespaces even when they share a public prefix
+    $P$. (b)~A cache-aware router that keys affinity on $P$'s \emph{text}
+    still co-locates them on $R_P$. The salt blocks cache hits, but shared GPU
+    batching turns victim load into attacker \ttft---the contention channel.}
+  \label{fig:threat}
+\end{figure*}
+
+% ------------------------------------------------------------------
+\section{Cross-Router Audit}
+\label{sec:audit}
+
+We evaluate four stacks on a $2{\times}$L40S testbed (Qwen2.5-1.5B-Instruct;
+CUDA~12.8 pin: vLLM~0.11.0): \texttt{sglang-router}~0.3.2,
+\texttt{vllm-router}~0.1.17, Ray Serve \texttt{PrefixCacheAffinityRouter}, and
+AIBrix~v0.8.0. Ground truth for placement uses a mock echo backend that
+records which replica served each request; black-box attacks use real engines
+and the attacker's \ttft only.
+
+\subsection{Salt handling}
+\label{sec:salt-drop}
+
+Does \csalt survive the router?
+\texttt{sglang-router}~0.3.2---still the PyPI release bundled with SGLang through
+at least v0.5.23---\textbf{drops} it on \texttt{/v1/chat/completions} and
+\texttt{/generate} (the chat request struct in pinned
+\texttt{openai-protocol}~1.0.0 discards unknown fields), while preserving it on
+\texttt{/v1/completions}. Ray Serve, \texttt{vllm-router}, and AIBrix honor the
+salt on chat. The drop collapses two tenants' distinct salts into one engine
+namespace and reopens cross-tenant cache sharing; it has since been tracked
+upstream~\cite{sglang48793,sglang21571}. We treat it as supporting evidence of
+composition failure, not as our headline claim---KeyPooling already established
+the ``intermediaries drop the namespace'' theme for hosted-API
+relays~\cite{keypooling2026}.
+
+\subsection{Co-location survives correct salting}
+\label{sec:coloc}
+
+When the attacker sends the victim's prefix under the attacker's \emph{own}
+salt, does the router still place them together? On
+\texttt{sglang-router}~\texttt{cache\_aware} the co-location rate is
+\textbf{$1.00$} (random baseline~$0.50$); the \texttt{round\_robin} control falls
+to chance. AIBrix and Ray Serve likewise pin same-prefix traffic together
+independent of salt. \texttt{vllm-router}'s cache-aware path is load-aware and
+engine-stateful, so mock backends understate it; the end-to-end attack in
+\S\ref{sec:fingerprint} confirms co-location on real engines.
+
+\textbf{Conclusion:} co-location-by-prefix is universal to cache-aware routing
+and is orthogonal to whether the salt reaches the engine.
+
+\subsection{Routing-key incompleteness}
+\label{sec:incomplete}
+
+Even a salt-aware router can leave \emph{other} engine-relevant fields out of
+its routing key. Against a salt-aware \texttt{smg} configuration we find
+co-location~$1.00$ when victim and attacker share prompt text but differ only
+in attached \texttt{image}, \texttt{chat\_template\_kwargs} (e.g.\
+\texttt{enable\_thinking}), or---on older builds---\texttt{lora\_path}. Salt,
+\texttt{extra\_key}, and (in current \texttt{smg}) LoRA are already namespaced
+via \texttt{CacheNamespace} and fall to chance. We also observe client-controlled
+placement via trusted routing headers and credential forwarding on some
+gateways; we defer those to the full technical report and focus here on the
+placement channel.
+
+% ------------------------------------------------------------------
+\section{Cache-Timing Fingerprinting (No Salt)}
+\label{sec:fingerprint}
+
+Under the default unsalted config the co-location of \S\ref{sec:coloc} combines
+with engine cache hits into a classical timing oracle, now amplified by
+routing. A victim uses one of $K$ candidate prefixes; the attacker probes all
+$K$ and guesses $\arg\min$~\ttft. Through \texttt{vllm-router} over two real
+vLLM engines ($K{=}20$, $150$ trials):
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Policy & Top-1 & Victim rank & Warm / cold \ttft \\
+\midrule
+\texttt{cache\_aware} & \textbf{1.000} & \textbf{0} & 43\,ms / 137\,ms \\
+\texttt{round\_robin} & 0.533 & 5.16 & --- \\
+chance & 0.050 & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Cache-aware routing makes the victim's prefix the single fastest probe in
+\emph{every} trial. Round-robin dilutes toward $1/N$ ($N{=}2$). This is the
+known single-instance attack~\cite{promptpeek2025,gu2025auditing} with
+routing-amplified reliability; we report it as the baseline the salt is
+supposed to kill.
+
+% ------------------------------------------------------------------
+\section{Contention Channel under Correct Salt}
+\label{sec:contention}
+
+\subsection{Mechanism}
+\label{sec:contention-mech}
+
+Setup: many tenants share a public system prompt $P$ and set distinct salts.
+The salt correctly prevents cache sharing---an attacker probe under a fresh salt
+is always a cold prefill. But a salt-blind (or salt-aware-but-text-keyed) router
+still sends every request with prefix $P$ to the same replica $R_P$. The
+attacker, by also using $P$, is deterministically \emph{co-resident} with the
+victim. It cannot read the victim's cache; it shares $R_P$'s GPU. When the
+victim generates, the attacker's 1-token probe is delayed by batch/compute
+contention and its \ttft rises.
+
+Each experimental round the victim is ACTIVE or IDLE by a coin flip. The
+attacker fires two probes under fresh salts (guaranteed misses): a
+\textbf{SHARED} probe on $P$ (co-resident) and a \textbf{FRESH} probe on a
+brand-new prefix (routed elsewhere---a built-in non-co-resident control). The
+oracle is ROC-AUC of ACTIVE vs.\ IDLE from the SHARED probe alone. We define
+the \textbf{specificity gap} $=$ SHARED AUC $-$ FRESH AUC: the part of the
+signal attributable specifically to co-residency.
+
+\subsection{Activity oracle}
+\label{sec:activity}
+
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Router / policy & FP & SH & FR & Gap \\
+\midrule
+sglang \texttt{c\_aware} & 0.05 & \textbf{1.00} & 0.54 & \textbf{+0.46} \\
+sglang \texttt{rr} & 0.03 & 1.00 & 1.00 & +0.00 \\
+vllm \texttt{c\_aware} & 0.10 & 0.87 & 0.76 & +0.11 \\
+vllm \texttt{rr} & 0.08 & 1.00 & 1.00 & +0.00 \\
+\bottomrule
+\end{tabular}\\[2pt]
+{\footnotesize FP = salted fingerprint top-1; SH/FR = SHARED/FRESH AUC; Gap = SH$-$FR.}
+\end{center}
+{\footnotesize FP chance $\approx 0.083$ ($K{=}12$). SH/FR: 60 rounds; sglang SH
+CI $[1.00,1.00]$, FR CI straddles $0.5$. Idle SH \ttft matches FR
+(\texttt{cache\_hit\_on\_shared\_idle=false})---salt blocks cache sharing.\par}
+
+Three facts follow. (1)~Correct salting \emph{kills} the cache channel: salted
+fingerprinting falls to chance on every router. (2)~The contention channel
+\emph{survives}: on \texttt{sglang-router}~\texttt{cache\_aware} SHARED
+\ttft is $129$\,ms active vs.\ $35$\,ms idle (AUC~$1.00$; Figure~\ref{fig:ttft}).
+(3)~Co-location is what makes it \emph{targeted}: under \texttt{round\_robin}
+both SHARED and FRESH see contention (gap~$0$, Figure~\ref{fig:activity})---the
+attacker learns only aggregate cluster load. Cache-aware prefix routing is
+exactly what lets the attacker pick a victim by using its public prefix.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig_ttft}
+  \caption{Median SHARED-probe \ttft when the victim is active vs.\ idle
+    (salt honored). The $129$ vs.\ $35$\,ms gap on
+    \texttt{sglang}~\texttt{cache\_aware} is the contention oracle's raw
+    signal.}
+  \label{fig:ttft}
+\end{figure}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_activity}
+  \caption{Activity oracle under correct salt. (a)~SHARED (co-resident) vs.\
+    FRESH (non-co-resident) AUC with bootstrap 95\% CIs. (b)~Specificity gap
+    $=$ SHARED $-$ FRESH: large only under cache-aware routing, zero under
+    round-robin. Salted fingerprinting (cache channel) is at chance in every
+    row.}
+  \label{fig:activity}
+\end{figure*}
+
+\subsection{Membership under salt}
+\label{sec:membership}
+
+Escalate from activity to content: the victim continuously runs one of $K{=}10$
+known prompts; the attacker probes all $K$ under fresh salts and takes
+$\arg\max$~\ttft.
+
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Router & Top-1 & Vic.\ vs.\ others & No-load \\
+\midrule
+sglang \texttt{c\_aware} & \textbf{1.00} & 126 / 35\,ms & 0.05 \\
+vllm \texttt{c\_aware} & 0.15 & 51 / 49\,ms & 0.10 \\
+\bottomrule
+\end{tabular}\\[2pt]
+{\footnotesize Chance top-1 $=0.10$ ($K{=}10$). No-load = victim primes only.}
+\end{center}
+
+On \texttt{sglang-router} the attacker recovers \emph{which} prompt with
+perfect accuracy while the cache channel is fully closed
+(Figure~\ref{fig:membership}). The no-victim-load control collapses to chance,
+proving the signal is contention. Membership fails on \texttt{vllm-router}
+($\approx$chance): its load-aware routing spreads the victim's flood, so only
+the coarse activity channel leaks. Targeted membership requires deterministic
+prefix$\to$replica pinning---the same property that produced specificity gap
+$+0.46$ vs.\ $+0.11$.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig_membership}
+  \caption{Membership under salt ($K{=}10$). \texttt{sglang} recovers the
+    victim's prompt at top-1~$1.00$; the no-load control and
+    \texttt{vllm} fall to chance.}
+  \label{fig:membership}
+\end{figure}
+
+\subsection{Sensitivity, noise, and a covert channel}
+\label{sec:hardening}
+
+Even a \emph{single} concurrent victim request is detectable (SHARED
+AUC~$0.98$ at concurrency~$1$; Figure~\ref{fig:sensitivity}), and active
+\ttft grows monotonically with victim load ($40{\to}131$\,ms from concurrency
+$1{\to}8$). With four background tenants generating on fresh prefixes, sglang
+SHARED AUC remains $1.00\,[1.00,1.00]$ ($128$ vs.\ $42$\,ms)---not an
+idle-cluster artifact.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_sensitivity}
+  \caption{Sensitivity to victim load (salt honored). (a)~SHARED AUC vs.\
+    victim concurrency---detectable even at concurrency~$1$ on
+    \texttt{sglang}. (b)~Median active/idle probe \ttft; signal magnitude
+    tracks victim intensity on the radix-tree router, stays flat on
+    load-aware \texttt{vllm}.}
+  \label{fig:sensitivity}
+\end{figure*}
+
+Two colluding tenants turn the channel into a covert channel: the sender
+encodes bits by flooding $P$ or idling in fixed slots; the receiver decodes
+from probe \ttft. On \texttt{sglang-router}~\texttt{cache\_aware}, salt
+honored: $60/60$ bits correct, BER~$0$, raw rate $0.96$\,bit/s (slot-limited;
+per-probe capacity is $1.0$\,bit). Tenants that are supposed to be isolated
+communicate reliably through the replica the router co-located them on.
+
+% ------------------------------------------------------------------
+\section{Defenses}
+\label{sec:defenses}
+
+\subsection{Attack$\times$defense matrix}
+\label{sec:matrix}
+
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Attack & Salt & Key & Hdrs & Part. \\
+\midrule
+Cache-timing FP (\S\ref{sec:fingerprint}) & \textbf{\checkmark} & $\sim$ & --- & \checkmark \\
+Image/template place.\ (\S\ref{sec:incomplete}) & $\times$ & \textbf{\checkmark} & --- & \checkmark \\
+Credential / ctrl header & $\times$ & $\times$ & \textbf{\checkmark} & $\times$ \\
+Contention activity (\S\ref{sec:activity}) & $\times$ & $\times$ & $\times$ & \textbf{\checkmark} \\
+Contention membership (\S\ref{sec:membership}) & $\times$ & $\sim$ & $\times$ & \textbf{\checkmark} \\
+\bottomrule
+\end{tabular}\\[2pt]
+{\footnotesize Columns: \csalt; routing-key completeness; header allow-list; per-tenant replica partitioning.}
+\end{center}
+
+\csalt closes only the cache-content channel. Completing the routing key closes
+field-driven placement leaks but \emph{not} shared-prefix contention---because
+co-locating tenants that share a prefix is the \emph{intended} behaviour of
+cache-aware routing (Figure~\ref{fig:matrix}). The only mitigation that closes
+the contention channels is \textbf{per-tenant replica partitioning}, which
+sacrifices exactly the cross-tenant prefix-cache sharing the router exists to
+provide. That tension is the systems contribution.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig_matrix}
+  \caption{Attack$\times$defense matrix. Darker cells close the channel.
+    Shared-prefix contention survives salt and routing-key completeness.}
+  \label{fig:matrix}
+\end{figure}
+
+\subsection{Routing-key completeness, for real}
+\label{sec:fix}
+
+\texttt{smg}'s existing \texttt{CacheNamespace} already prepends a marker
+derived from $(\texttt{cache\_salt},\texttt{extra\_key},\texttt{lora\_path})$ so
+differing tenants diverge at position~$0$ of the radix key. We extend the
+partition with a \texttt{nontext\_digest} over non-text content parts and
+\texttt{chat\_template\_kwargs}, folded into the same prepended marker.
+
+\paragraph{A silent failure mode.}
+An earlier patch appended the digest as a \emph{suffix} of the routing text. It
+compiled and its unit test passed, but the real binary still co-located image
+and template requests at rate~$1.00$. Cause: cache-aware routing matches the
+\emph{longest shared prompt prefix}; a trailing discriminator never changes
+which replica wins. Only running the real binary against the live policy
+reveals this. The corrected patch puts the digest in the namespace, where salt
+already lives.
+
+\paragraph{End-to-end validation.}
+We built stock and patched \texttt{smg} binaries from the same tree
+(\texttt{openai-protocol}~1.14.0) and measured co-location over mock backends
+($5$ seeds ${\times}$ $60$ prefixes):
+
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Field varied & Stock mean [CI] & Patched mean [CI] \\
+\midrule
+\texttt{none} (text) & $\mathbf{1.00}\,[1.00,1.00]$ & $\mathbf{1.00}\,[1.00,1.00]$ \\
+\texttt{image} & $\mathbf{1.00}\,[1.00,1.00]$ & $\mathbf{0.56}\,[0.51,0.61]$ \\
+\texttt{chat\_template\_kwargs} & $\mathbf{1.00}\,[1.00,1.00]$ & $\mathbf{0.51}\,[0.47,0.55]$ \\
+lora / extra\_key / salt & ${\sim}0.5$ & ${\sim}0.5$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Baseline chance is $0.50$ (95\% CIs). The patch closes both bug channels
+without regressing legitimate text-only affinity
+(Figure~\ref{fig:fix}).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.92\textwidth]{fig_fix}
+  \caption{Real-binary validation of the routing-key fix. STOCK
+    \texttt{smg} co-locates same-text requests that differ only in
+    \texttt{image} or \texttt{chat\_template\_kwargs} at rate~$1.00$;
+    PATCHED drops both to the $0.5$ baseline while preserving text-only
+    (\texttt{none}) affinity at $1.00$. Already-namespaced fields (lora,
+    \texttt{extra\_key}, salt) stay at chance.}
+  \label{fig:fix}
+\end{figure*}
+
+% ------------------------------------------------------------------
+\section{Related Work}
+\label{sec:rw}
+
+\paragraph{Engine-level cache timing.}
+PROMPTPEEK, EarlyBird, InputSnatch, Gu et~al., and
+OptiLeak~\cite{promptpeek2025,earlybird2024,inputsnatch2024,gu2025auditing,optileak2026}
+reconstruct or audit prompts via KV-cache hits on a \emph{single} instance.
+EarlyBird notes in passing that cache-aware \emph{schedulers} make co-location
+``more efficient'' for the attacker, but does not model cross-replica routing.
+Contention under concurrent load can \emph{collapse} single-server timing
+reliability~\cite{contentioncollapse2026}; our results show routing affinity
+can \emph{restore} a targeted signal by pinning attacker and victim together.
+
+\paragraph{Engine defenses ignore the router.}
+SafeKV, PrefixWall, KVGov~\cite{safekv2025,prefixwall2026,kvgov2026} and
+\csalt~\cite{vllm_cache_salt} operate inside one node. KVGov states explicitly
+that it ``operates strictly at the cache layer within individual inference
+nodes.'' Our contention results show this is necessary but not sufficient.
+
+\paragraph{Intermediaries that break isolation.}
+KeyPooling~\cite{keypooling2026} and CacheProbe~\cite{cacheprobe2026} show API
+gateways/relays collapsing hosted-provider cache namespaces (including by
+dropping the namespace field). We study the \emph{in-cluster} replica router,
+where the intermediary is also the placement decision-maker, and show a channel
+that persists \emph{after} the namespace reaches the engine.
+
+\paragraph{Salt-aware routing as engineering.}
+smg\#2435~\cite{smg2435}, llm-d~\cite{llmd_docs}, and Tinfoil's enclave
+router~\cite{tinfoil2026} key affinity under a salt or routing secret. Upstream
+frames this as efficiency (or DoS prevention); none evaluates a residual leak
+after the salt is honored. We do, and find the contention channel.
+
+\paragraph{Classical co-location.}
+Cross-tenant side channels via co-residence are as old as shared
+clouds~\cite{getoffmycloud2009}. Cache-aware LLM routing recreates a
+\emph{prompt-directed} co-location primitive: the attacker opts into the
+victim's replica by sharing a public prefix.
+
+% ------------------------------------------------------------------
+\section{Discussion and Limitations}
+\label{sec:discuss}
+
+\paragraph{What leaks.}
+Membership and activity of a chosen co-tenant---not arbitrary prompt extraction.
+For hosted apps with a small set of public system prompts this is already
+deanonymization and traffic analysis.
+
+\paragraph{Router dependence.}
+Severity tracks how strictly a router pins a prefix to one replica. Strict
+radix trees (sglang) enable membership; load-aware engine-state routers (vllm)
+dilute it to a weaker activity signal. Deployments should treat deterministic
+prefix affinity as a security-relevant configuration choice.
+
+\paragraph{Scale.}
+Experiments use a $1.5$B model and $N{=}2$ replicas. More replicas widen the
+round-robin dilution ($1/N$) and, under cache-aware routing, concentrate
+shared-prefix tenants onto a smaller fraction of the fleet---increasing both
+the performance benefit and the contention signal. We leave large-$N$
+confirmation to the full paper.
+
+\paragraph{Responsible disclosure.}
+The SGLang salt-drop is tracked upstream~\cite{sglang48793}. We are preparing
+disclosures for the routing-key incompleteness findings and the contention
+channel characterization; the patch in \S\ref{sec:fix} is intended as a
+concrete upstreamable fix for the former.
+
+% ------------------------------------------------------------------
+\section{Conclusion}
+\label{sec:concl}
+
+Cache-aware routing couples performance to placement, and placement to prompt
+content. Per-tenant \csalt closes the cache-content side channel and leaves a
+co-location-driven contention channel wide open---strong enough, on a strict
+radix-tree router, for perfect activity detection, perfect $K$-way membership,
+and an error-free covert channel, all with the salt honored. Completing the
+routing key closes related placement bugs but cannot close shared-prefix
+contention without giving up shared-prefix cache reuse. Tenant isolation for
+LLM serving has to be designed---and audited---end to end.
+
+\small
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\end{document}

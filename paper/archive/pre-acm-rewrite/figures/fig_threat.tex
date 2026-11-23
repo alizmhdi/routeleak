@@ -1,0 +1,62 @@
+% Motivation — intended isolation vs. contention reality
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  >=Latex,
+  tenant/.style={draw=#1, fill=#1!14, rounded corners=2.5pt, align=center,
+                 inner sep=4pt, minimum width=2.05cm, minimum height=0.9cm,
+                 line width=0.9pt, text=black!85},
+  replica/.style={draw=#1, fill=#1!10, rounded corners=2.5pt, align=center,
+                  inner sep=4pt, minimum width=2.4cm, minimum height=1.55cm,
+                  line width=0.9pt, text=black!85},
+  arr/.style={-{Latex[length=1.6mm]}, line width=1.05pt},
+  lab/.style={font=\sffamily\scriptsize, align=center},
+]
+  \definecolor{sky}{HTML}{3D8BDB}
+  \definecolor{coral}{HTML}{E85D4C}
+  \definecolor{teal}{HTML}{0D7377}
+  \definecolor{mint}{HTML}{2A9D8F}
+  \definecolor{ink}{HTML}{1B2838}
+  \definecolor{cream}{HTML}{FBF8F3}
+  \definecolor{amber}{HTML}{E9A825}
+
+  % Left panel background
+  \fill[mint!7, rounded corners=4pt] (-2.55, -1.85) rectangle (2.55, 2.95);
+  % Right panel background
+  \fill[coral!7, rounded corners=4pt] (3.25, -1.85) rectangle (10.85, 2.95);
+
+  % --- (a) Intended ---
+  \node[lab, font=\sffamily\scriptsize\bfseries, text=mint!70!black] at (0, 2.55)
+    {(a) Intended: salt isolates KV};
+  \node[tenant=sky] (v1) at (-1.25, 1.5) {\textbf{Victim}\\{\tiny $P$, salt $s_V$}};
+  \node[tenant=coral] (a1) at (1.25, 1.5) {\textbf{Attacker}\\{\tiny $P$, salt $s_A$}};
+  \node[replica=sky] (rv) at (-1.25, -0.2) {$R_P$\\{\tiny KV$[P\|s_V]$}\\[1pt]{\tiny\color{mint}\textbf{isolated}}};
+  \node[replica=coral] (ra) at (1.25, -0.2) {$R_{?}$\\{\tiny KV$[P\|s_A]$}\\[1pt]{\tiny\color{mint}\textbf{isolated}}};
+  \draw[arr, sky] (v1) -- (rv);
+  \draw[arr, coral] (a1) -- (ra);
+  % Separation glyph
+  \node[font=\Large\bfseries, text=mint] at (0, -0.2) {$\neq$};
+  \node[lab, text=ink!60] at (0, -1.45) {No shared blocks $\Rightarrow$ no cache hit};
+
+  % --- (b) Actual ---
+  \node[lab, font=\sffamily\scriptsize\bfseries, text=coral!80!black] at (7.05, 2.55)
+    {(b) Actual: router co-locates on $P$};
+  \node[tenant=sky] (v2) at (5.45, 1.5) {\textbf{Victim}\\{\tiny $P$, $s_V$}};
+  \node[tenant=coral] (a2) at (8.65, 1.5) {\textbf{Attacker}\\{\tiny $P$, $s_A$}};
+  \node[replica=amber, minimum width=3.7cm, fill=amber!18] (rp) at (7.05, -0.2)
+    {\textbf{Shared replica $R_P$}\\{\tiny KV still partitioned by salt}\\[2pt]
+     {\scriptsize\color{coral}\textbf{GPU / batch contended}}};
+  \node[draw=ink!25, dashed, fill=ink!3, rounded corners=2.5pt, align=center,
+        inner sep=4pt, minimum width=1.7cm, minimum height=1.55cm,
+        line width=0.8pt, text=ink!40] (idle) at (10.05, -0.2)
+    {$R_{\mathrm{idle}}$\\{\tiny unused}};
+  \draw[arr, sky] (v2) -- (rp.north west);
+  \draw[arr, coral] (a2) -- (rp.north east);
+  % Contention feedback arrow
+  \draw[-{Latex[length=1.6mm]}, densely dashed, line width=1.15pt, coral,
+        bend left=22]
+    (rp.east) to node[lab, text=coral!85!black, above right=-2pt and -1pt,
+                      text width=1.85cm, font=\sffamily\tiny\bfseries]
+    {victim load raises attacker TTFT} (a2.south);
+  \node[lab, text=ink!60] at (7.05, -1.45)
+    {Salt blocks cache hits; co-residence leaks activity};
+\end{tikzpicture}

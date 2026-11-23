@@ -1,0 +1,90 @@
+% ACM conference-format working draft. No venue/publication metadata is invented.
+\documentclass[sigconf,nonacm,screen]{acmart}
+\settopmatter{printacmref=false,printfolios=true,printccs=false}
+\setcopyright{none}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
+\graphicspath{{figures/}}
+% TeX line-breaking flexibility; ACM margins, sizes, and spacing are unchanged.
+\emergencystretch=3em
+\newcommand{\sys}{ReplicaScope}
+\newcommand{\shared}{\textsc{Shared}}
+\newcommand{\fresh}{\textsc{Fresh}}
+\definecolor{rsTeal}{HTML}{1BAF7A}
+\definecolor{rsTealInk}{HTML}{0F7A54}
+\definecolor{rsBlue}{HTML}{2A78D6}
+\definecolor{rsOrange}{HTML}{EB6834}
+\definecolor{rsOrangeInk}{HTML}{B9461A}
+\definecolor{rsGray}{HTML}{77766F}
+\definecolor{rsInk}{HTML}{1D1D1B}
+\definecolor{rsInkTwo}{HTML}{52514E}
+\definecolor{rsMuted}{HTML}{898781}
+\definecolor{rsShade}{HTML}{F3F1EC}
+\definecolor{rsAxis}{HTML}{B5B4AB}
+\DeclareRobustCommand{\stepnum}[1]{\tikz[baseline=(n.base)]\node[circle,fill=rsInk,text=white,inner sep=0pt,
+  minimum size=2.7mm,font=\sffamily\bfseries\tiny](n){#1};}
+\title[ReplicaScope: Placement Side Channels in LLM Serving]{ReplicaScope: Prompt-Directed Placement Side Channels in Multi-Tenant LLM Serving}
+\author{}
+\renewcommand{\shortauthors}{}
+\hypersetup{pdfauthor={}}
+\begin{document}
+\begin{abstract}
+Multi-tenant LLM services isolate tenants' prompt caches with per-tenant
+cache salts, and the natural test of this defense is whether a request
+with a different salt can still hit another tenant's cached prefix.
+Requests, however, reach the engine through cache-aware routers that place
+each request on the replica most likely to hold its prompt prefix. Behind a
+router whose affinity key ignores the salt, salting can change the form of
+a leak rather than close it: a probe that can no longer hit the victim's
+cache is still placed beside the victim's work, so victim activity appears
+as added probe latency instead of a faster cache hit.
+We present ReplicaScope, a differential testing framework that separately
+checks three properties that cache-isolation claims conflate: whether the
+cache namespace reaches the engine, whether routing affinity respects it,
+and whether the attacker's response times still reveal victim activity.
+ReplicaScope changes one request field at a time, uses recording backends
+as operator ground truth, and restricts the attacker to its own response
+timing. Applying it to production-grade open-source routers, we find
+information leakage that cache salting does not prevent: one router drops
+the salt on its chat endpoint, several place differently salted tenants on
+the same replica, and behind each of these an attacker infers victim
+activity from its own response times and identifies the victim's prompt
+prefix well above chance. Behind routers whose affinity key includes the
+tenant namespace, the signal stays at or near chance. We also show why a routing key must place the
+namespace before the prompt text, and validate this repair in production
+routers.
+\end{abstract}
+\maketitle
+\begin{figure*}[t]
+\centering
+\begin{minipage}[b]{0.57\textwidth}\centering\resizebox{\linewidth}{!}{\input{figures/fig-motivation}}\end{minipage}\hfill
+\begin{minipage}[b]{0.405\textwidth}\centering\includegraphics[width=\linewidth]{fig_teaser_trace}\end{minipage}
+\caption{Cache salting isolates KV state, not placement. \emph{Left:} victim \stepnum{1} and attacker \stepnum{2}
+use prefix $P$ with different salts; a text-keyed router sends both to $R_1$, where they share one queue and GPU
+\stepnum{3}; the attacker observes only its own response times \stepnum{4}. \emph{Right:} a salt-blind router
+with distinct salts (victim active in shaded rounds).}
+\label{fig:teaser}
+\end{figure*}
+\input{sections/01-introduction}
+\input{sections/02-background}
+\input{sections/03-threat-model}
+\input{sections/04-design}
+\input{sections/05-evaluation}
+\input{sections/06-discussion}
+\input{sections/07-related-work}
+\section{Conclusion}
+\sys\ shows that engine-level cache salting and replica-placement isolation
+are distinct properties. Behind three routers that key affinity on text
+alone, contention-based activity inference and candidate identification
+survive distinct salts; behind salt-scoped keys, including a same-router
+ablation, they do not.
+A separate SMG case study demonstrates why namespace discriminators must
+precede the prompt prefix, while also delimiting what a placement fix proves.
+Serving-stack security should therefore evaluate field preservation,
+namespace alignment, and observable contention separately.
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+\end{document}

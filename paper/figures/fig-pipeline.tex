@@ -1,0 +1,43 @@
+% Fig. 2: the ReplicaScope pipeline. Drawn at final size for \textwidth.
+\providecommand{\figsmall}{\fontsize{6}{7}\selectfont}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,font=\sffamily\scriptsize,
+  stage/.style={draw=#1,fill=#1!6,rounded corners=2pt,line width=.6pt,align=left,inner sep=3.5pt,anchor=north west},
+  q/.style={draw=#1,fill=white,rounded corners=2pt,line width=.9pt,align=left,inner sep=3.5pt,
+    text width=4.05cm,minimum height=.7cm},
+  execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000},
+  arr/.style={-{Latex[length=1.5mm,width=1.3mm]},line width=.7pt,draw=rsInkTwo},
+  num/.style={circle,fill=#1,text=white,font=\sffamily\bfseries\figsmall,inner sep=0pt,minimum size=3mm}]
+% generator ---------------------------------------------------------------------
+\node[stage=rsInkTwo,text width=2.75cm,minimum height=3.3cm] (gen) at (0,2.75)
+ {\textbf{Request generator}\\[2pt]
+  victim/probe pairs that\\ differ in \emph{one} field:\\
+  {\color{rsInkTwo}salt, prefix, image,\\ template kwargs, LoRA}\\[3pt]
+  victim: randomized active and idle rounds, or one of $K$ candidate prefixes};
+% router under test -------------------------------------------------------------
+\node[stage=rsInk,text width=2.55cm,minimum height=3.3cm,fill=rsShade] (rt) at (3.75,2.75)
+ {\textbf{Router under test}\\[2pt]
+  unmodified gateway or\\ serving framework,\\ stock or patched\\[3pt]
+  {\color{rsInkTwo}prefix-affine policy or\\ non-affine control}};
+\draw[arr] (gen.east) -- (rt.west);
+% backends ----------------------------------------------------------------------
+\node[stage=rsBlue,text width=2.95cm,minimum height=1.0cm] (rec) at (7.35,2.6)
+ {\textbf{Recording backends}\\[1pt] {\color{rsInkTwo}log body, fields, worker ID}};
+\node[stage=rsOrange,text width=2.95cm,minimum height=1.0cm] (eng) at (7.35,.35)
+ {\textbf{Real engines}\\[1pt] {\color{rsInkTwo}salted prefix caching}};
+\draw[arr] (rt.east|-rec.west) -- (rec.west);
+\draw[arr] (rt.east|-eng.west) -- (eng.west);
+% evidence boundary -----------------------------------------------------------
+\draw[rsAxis,line width=.6pt,dash pattern=on 2.5pt off 1.5pt] (7.0,1.0) -- (17.7,1.0);
+\node[anchor=south west,font=\sffamily\scriptsize\itshape,text=rsBlue] at (7.3,1.02) {operator-side ground truth (hidden from the attacker)};
+\node[anchor=north west,font=\sffamily\scriptsize\itshape,text=rsOrangeInk] at (7.3,.98) {API-visible: the attacker's own latency only};
+% questions ---------------------------------------------------------------------
+\node[q=rsInkTwo] (q1) at (15.55,2.42) {\textbf{Field preservation:} is the namespace field forwarded intact?};
+\node[q=rsBlue] (q2) at (15.55,1.53) {\textbf{Affinity alignment:} victim/probe co-location rate $C$ vs.\ $1/N$};
+\node[q=rsOrange] (q3) at (15.55,-.15) {\textbf{Observable isolation:} activity AUC (SHARED vs.\ FRESH), top-1 identification over $K$};
+\node[num=rsInkTwo] at (q1.north west) {1};
+\node[num=rsBlue] at (q2.north west) {2};
+\node[num=rsOrangeInk] at (q3.north west) {3};
+\draw[arr] (rec.east) -- ++(.5,0) |- (q1.west);
+\draw[arr] (rec.east) -- ++(.5,0) |- (q2.west);
+\draw[arr] (eng.east) -- node[above=-1pt,font=\sffamily\figsmall,text=rsInkTwo]{probe latency} (q3.west);
+\end{tikzpicture}

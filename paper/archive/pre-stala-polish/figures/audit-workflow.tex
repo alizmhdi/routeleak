@@ -1,0 +1,18 @@
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\footnotesize,>=Latex,
+ stage/.style={draw=#1,fill=#1!5,rounded corners=2pt,text width=4.45cm,
+ align=left,inner sep=7pt,minimum height=1.6cm,line width=.7pt},
+ arr/.style={-{Latex[length=1.6mm]},draw=rsGray,line width=.8pt}]
+\node[stage=rsGray] (f) at (0,0) {\textbf{1. Preserve the request}\\
+Vary salt or one semantic field.\\Compare forwarded body with input.\\
+\textit{Evidence: recording backend.}};
+\node[stage=rsBlue] (p) at (5.6,0) {\textbf{2. Measure placement}\\
+Prime prefixes; replay changed requests.\\Record victim/probe replica equality.\\
+\textit{Evidence: backend audit IDs.}};
+\node[stage=rsTeal] (t) at (11.2,0) {\textbf{3. Test observable leakage}\\
+Randomize victim state and probe order.\\Infer from the probe's latency only.\\
+\textit{Evidence: real-engine timing.}};
+\draw[arr] (f.east) -- (p.west);
+\draw[arr] (p.east) -- (t.west);
+\node[font=\sffamily\scriptsize,text=rsGray,align=center] at (5.6,-1.38)
+ {Controls: distinct salts $\cdot$ fresh prefix $\cdot$ round-robin $\cdot$ prime-only victim $\cdot$ background load};
+\end{tikzpicture}

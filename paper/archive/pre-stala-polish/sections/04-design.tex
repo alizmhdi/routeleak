@@ -1,0 +1,108 @@
+\section{ReplicaScope Design}
+\label{sec:design}
+\sys\ has two complementary execution modes: an instrumented audit that
+establishes forwarding and placement behavior, and a timing experiment
+that restricts the inference rule to client observations. A common
+principle connects them: change one relevant input while holding the
+textual prefix or victim state fixed. Figure~\ref{fig:workflow} summarizes
+the measurement path.
+
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{\input{figures/audit-workflow}}
+\caption{\sys\ separates evidence about request forwarding, replica
+selection, and observable leakage. Recording-backend identifiers establish
+placement ground truth but are unavailable to the timing attacker. The
+controls test different explanations for the observed signal; the audit
+and attack experiments are separate runs.}
+\Description{Three audit stages: compare forwarded request fields, measure co-location using backend audit records, and evaluate inference using only client latency on real engines. Controls vary salt, prefix, routing policy, victim load, and background traffic.}
+\label{fig:workflow}
+\end{figure*}
+
+\subsection{Differential forwarding and placement audit}
+A recording backend accepts the router's requests and records their
+bodies, relevant fields, and worker identity. Forwarding checks compare
+the submitted request with what the backend received. This catches a
+namespace field being dropped during request parsing or reserialization.
+It does not prove that an inference engine interprets a preserved field
+correctly.
+
+For placement, the harness first sends a set of distinct prefixes through
+the router, records the worker serving each, and then replays the same
+prefixes while changing one field. For $m$ matched victim/probe pairs,
+co-location is
+\begin{equation}
+ C=\frac{1}{m}\sum_{i=1}^{m}\mathbf{1}[r_i^{V}=r_i^{A}].
+\end{equation}
+With uniformly chosen independent placement on $N$ replicas, the reference
+is $1/N$. Skewed worker selection requires a distribution-aware reference;
+the harness also records its empirical worker-balance baseline. A high
+$C$ shows affinity, but requires a timing experiment before being described
+as API-visible leakage.
+
+\subsection{Two timing channels, opposite decision rules}
+\paragraph{Cache-content baseline.}
+The victim primes one candidate prefix from $\{P_1,\ldots,P_K\}$ and stops.
+The attacker probes all candidates in randomized order and chooses
+\begin{equation}
+ \widehat{k}_{\mathrm{cache}}=\arg\min_k T(P_k).
+\end{equation}
+A low latency can indicate reusable cached state. Distinct victim and
+attacker salts serve as a control for this mechanism. Each trial uses new
+random candidates to limit carryover between trials.
+
+\paragraph{Activity through contention.}
+The harness randomly labels each round active or idle. During an active
+round, concurrent victim workers repeatedly submit requests containing
+$P$ and fresh suffixes. The attacker sends a \shared\ probe using $P$ and
+a \fresh\ probe using a newly generated prefix, in randomized order. Each
+probe carries a fresh salt and requests one output token. A larger
+$T(P)$ is the score for victim activity. Separate HTTP clients and
+connection pools isolate the victim workload from probe-side connection
+pool contention.
+
+The \fresh\ probe is a comparison for load effects outside the chosen
+prefix, not a guaranteed observation of a different replica. Both its
+placement and exposure to load depend on policy. We report
+$A_S=\mathrm{AUC}(T_{\shared})$, $A_F=\mathrm{AUC}(T_{\fresh})$, and
+\begin{equation}
+ \Delta_{\mathrm{prefix}}=A_S-A_F.
+\end{equation}
+A positive difference indicates greater activity discrimination with the
+shared prefix in this experiment. It is a descriptive contrast, not a
+causal decomposition of latency or proof of tenant attribution.
+
+\paragraph{Candidate identification through contention.}
+The victim repeatedly uses one of $K$ candidate prefixes while the
+attacker probes all candidates under fresh salts. The decision rule is
+\begin{equation}
+ \widehat{k}_{\mathrm{load}}=\arg\max_k T(P_k).
+\end{equation}
+This reverses the cache-content rule: the expected signature is a slow
+probe on a busy worker, rather than a fast cache hit. A prime-only control
+teaches the router the victim prefix but omits sustained victim load. This
+tests whether candidate identification depends on ongoing activity.
+
+\subsection{Aligning the routing namespace}
+\label{sec:repair-design}
+A separate audit asks whether the affinity key distinguishes requests
+whose computation-relevant fields differ. The SMG repair extends an
+existing cache partition with a digest $D(z)$ of non-text content and
+chat-template parameters. It derives a namespace marker $M$ from that
+partition and uses
+\begin{equation}
+ K_R(q)=M(s,\text{extra key},\text{adapter},D(z))\;\Vert\;x.
+\end{equation}
+Top-level template keys are sorted before hashing; non-text content parts
+are serialized before their digest is computed. Plain-text requests with
+no additional fields retain the existing key behavior. The prototype's
+64-bit digest is a discrimination mechanism, not an authenticated
+security boundary or collision-resistance guarantee.
+
+The marker must precede the text in a longest-prefix index. If instead
+$K_R(q)=x\Vert M$, a long shared $x$ still supplies a routing match before
+the discriminator is reached. An initial suffix-based implementation
+showed this failure in real-router testing. Namespace-first discrimination
+changes where affinity starts, rather than only changing the end of the
+key. The repair aligns the tested fields with placement; it does not
+reserve a separate GPU for each namespace.

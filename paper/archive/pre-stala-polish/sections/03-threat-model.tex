@@ -1,0 +1,40 @@
+\section{Attack Model}
+\label{sec:threat}
+\paragraph{Deployment and trust.}
+The service exposes a shared inference endpoint backed by replicas of the
+same model. Victim and attacker are distinct logical tenants. In the
+salted experiments, their salts differ and the completion endpoint
+preserves them. The service operator is trusted; the attacker cannot
+modify the router, backend, or victim requests. A deployment must bind a
+cache namespace to authenticated identity, or keep its value unknown to
+other tenants. Our attack does not require learning or copying the
+victim's salt.
+
+\paragraph{Attacker capabilities.}
+The attacker submits chosen prompt text through the normal endpoint and
+measures only its own response times. It knows a public application
+prefix, or a finite set of candidate prefixes. The evaluated setup also
+allows fresh salts on individual probes; an identity-bound deployment
+would need to provide equivalent cold probes or tolerate attacker-side
+cache warming, which we have not evaluated. The attacker has no access
+to worker identifiers, router indexes, engine metrics, or other tenants'
+responses. Backend audits and metrics are operator instrumentation used
+to explain measurements, not inputs to the inference rule.
+
+\paragraph{Victim behavior and inference goals.}
+For activity inference, the victim issues requests sharing prefix $P$
+during active intervals and is silent during idle intervals. For candidate
+identification, one of $K$ known prefixes is used repeatedly while the
+attacker probes all $K$. The protected facts are activity and the selected
+candidate. A public prefix may identify an application or workload class;
+it need not uniquely identify a person or tenant. The experiment therefore
+demonstrates prefix-conditioned traffic analysis. Attributing that traffic
+to one particular tenant requires additional deployment knowledge or a
+prefix not concurrently used by other tenants.
+
+\paragraph{Scope.}
+We do not demonstrate reconstruction of arbitrary unknown text, recovery
+of model outputs, or exploitation of external production customers.
+Covert communication is a separate colluding-sender setting, rather than
+an additional capability assumed for the main attack. All reported
+workloads and victims are controlled experiments.

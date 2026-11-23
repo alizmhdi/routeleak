@@ -1,0 +1,56 @@
+% Fig. 1 (left): cache salting isolates KV state but not placement or execution.
+% Drawn at final size for ~0.56\textwidth; include without scaling.
+\providecommand{\figsmall}{\fontsize{6}{7}\selectfont}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,font=\sffamily\scriptsize,
+  tenant/.style={draw=#1,fill=#1!8,rounded corners=2pt,line width=.6pt,align=center,
+    inner sep=2.5pt,minimum width=2.05cm,minimum height=.86cm},
+  pane/.style={draw=rsAxis,fill=white,rounded corners=3pt,line width=.6pt},
+  chip/.style={draw=#1,fill=#1!10,rounded corners=1.5pt,line width=.55pt,align=center,
+    inner sep=1.5pt,minimum height=.36cm,minimum width=1.45cm,font=\sffamily\figsmall},
+  arr/.style={-{Latex[length=1.5mm,width=1.3mm]},line width=.75pt},
+  num/.style={circle,fill=rsInk,text=white,font=\sffamily\bfseries\figsmall,inner sep=0pt,minimum size=2.9mm}]
+% --- tenants -----------------------------------------------------------------
+\node[tenant=rsTeal] (V) at (1.02,2.95) {\textbf{Victim tenant}\\[-.5pt]$P\Vert x_V$, salt $s_V$};
+\node[tenant=rsOrange] (A) at (1.02,1.2) {\textbf{Attacker tenant}\\[-.5pt]$P\Vert r$, salt $s_A{\neq}s_V$};
+% --- router --------------------------------------------------------------------
+\node[pane,minimum width=2.3cm,minimum height=2.95cm] (R) at (3.72,2.03) {};
+\node[anchor=north,font=\sffamily\scriptsize\bfseries,align=center] at ($(R.north)+(0,-.06)$) {Cache-aware\\[-1pt]router};
+\node[font=\sffamily\figsmall,text=rsInkTwo] at (3.72,2.68) {affinity index (text only)};
+\node[circle,fill=rsInk,inner sep=0pt,minimum size=1.3mm] (root) at (2.95,2.3) {};
+\node[circle,fill=rsInk,inner sep=0pt,minimum size=1.3mm] (nP) at (3.85,2.3) {};
+\draw[line width=1.6pt,rsOrange] (root) -- node[above=-.5pt,font=\sffamily\figsmall,text=rsInk] {$P$} (nP);
+\node[draw=rsInkTwo,rounded corners=1pt,font=\sffamily\figsmall,inner sep=1.2pt,line width=.4pt] (tag) at (4.42,2.3) {$R_1$};
+\draw[-{Latex[length=1mm]},line width=.5pt,rsInkTwo] (nP) -- (tag);
+\draw[line width=.5pt,rsAxis] (root) -- ++(.38,-.3) node[circle,fill=rsAxis,inner sep=0pt,minimum size=1.1mm] {};
+\node[font=\sffamily\figsmall,text=rsInkTwo,align=center] at (3.72,1.5) {salt is forwarded,\\[-1pt]but \emph{not} keyed};
+\node[font=\sffamily\figsmall,text=rsInkTwo,align=center] at (3.72,.92) {no match: balance load};
+% --- replica R1 -------------------------------------------------------------------
+\node[pane,minimum width=3.95cm,minimum height=2.15cm] (R1) at (7.86,2.43) {};
+\node[anchor=north west,font=\sffamily\scriptsize\bfseries] at ($(R1.north west)+(.06,-.03)$) {Replica $R_1$};
+\node[draw=rsBlue,fill=rsBlue!5,rounded corners=2pt,line width=.6pt,minimum width=3.7cm,minimum height=.86cm] (iso) at (7.86,2.7) {};
+\node[anchor=north,font=\sffamily\figsmall\bfseries,text=rsBlue] at ($(iso.north)+(0,-.01)$) {KV cache: isolated per salt};
+\node[chip=rsTeal] (kvV) at (6.95,2.53) {blocks of $s_V$};
+\node[chip=rsOrange] (kvA) at (8.77,2.53) {blocks of $s_A$};
+\draw[rsBlue,line width=1.1pt] (7.86,2.33) -- (7.86,2.73);
+\node[draw=rsInkTwo,fill=rsShade,rounded corners=1.5pt,line width=.55pt,minimum width=3.7cm,minimum height=.42cm] (gpu) at (7.86,1.69)
+  {\textbf{shared:} scheduler queue and GPU};
+\draw[arr,rsInkTwo,line width=.5pt] (kvV.south) -- (kvV.south|-gpu.north);
+\draw[arr,rsInkTwo,line width=.5pt] (kvA.south) -- (kvA.south|-gpu.north);
+% --- replica R2 -------------------------------------------------------------------
+\node[pane,minimum width=2.45cm,minimum height=.46cm] (R2) at (7.11,.92) {};
+\node[font=\sffamily\figsmall,text=rsInkTwo] at (R2) {\textbf{Replica $R_2$}: other traffic};
+% --- request paths --------------------------------------------------------------
+\draw[arr,rsTealInk] (V.east) -- (V.east-|R.west);
+\draw[arr,rsOrangeInk] (A.east) -- (A.east-|R.west);
+\draw[arr,rsInk] (R.east|-0,2.3) -- node[above=-.5pt,font=\sffamily\figsmall,align=center,text=rsInk]{prefix\\[-1.5pt]match} (R1.west|-0,2.3);
+\draw[arr,rsAxis,line width=.6pt] (R.east|-R2.west) -- (R2.west);
+% --- observation ----------------------------------------------------------------
+\draw[arr,rsOrangeInk,densely dashed,line width=.7pt] (9.25,1.48) -- (9.25,.3) -- (1.02,.3) -- (A.south);
+\node[font=\sffamily\figsmall,text=rsOrangeInk,fill=white,inner sep=1pt] at (5.15,.3)
+  {the attacker times only its own responses};
+% --- steps ----------------------------------------------------------------------
+\node[num] at ($(V.east)!.5!(V.east-|R.west)+(0,.21)$) {1};
+\node[num] at ($(A.east)!.5!(A.east-|R.west)+(0,.21)$) {2};
+\node[num] at ($(gpu.east)+(.05,.31)$) {3};
+\node[num] at (9.25,.88) {4};
+\end{tikzpicture}

@@ -1,0 +1,68 @@
+\section{Background and Problem Statement}
+\label{sec:background}
+\subsection{Cache reuse and replica affinity}
+An autoregressive model computes KV states during prompt processing
+(prefill) and extends them during generation. Prefix caching retains states
+for reuse by later requests with compatible inputs. Compatibility can
+depend on more than text, including model or adapter identity, multimodal
+inputs, template rendering, and the cache namespace~\cite{vllm_prefix}. PagedAttention manages KV state in
+blocks to reduce memory waste and support sharing~\cite{pagedattention};
+RadixAttention indexes reusable prefixes in a radix tree~\cite{sglang_paper}.
+These mechanisms make reuse a property of prior requests as well as the
+current prompt.
+
+A replica router estimates where reusable state resides. A policy may
+maintain its own prefix index or use worker-reported state, then combine
+expected reuse with a load-balancing rule. Consequently, identical
+prefixes need not map to one replica under every policy or load level.
+For example, Preble co-optimizes distributed prompt reuse and compute load
+balancing~\cite{preble}. Application-level systems such as Parrot also use
+relationships between requests to guide optimization~\cite{parrot}.
+Our experiments distinguish the router package from its backend engine:
+both tested router packages front the same pair of vLLM engines.
+
+\subsection{Three boundaries of tenant isolation}
+Let a request be $q=(t,x,s,z)$, with tenant $t$, text $x$, cache salt $s$,
+and other computation-relevant fields $z$. An engine derives a cache
+namespace $N_E(s,z)$; a router derives an affinity key $K_R(q)$ and selects
+a worker using its current state and load. Three properties matter:
+\begin{enumerate}
+\item \textbf{Field preservation:} forwarding retains the namespace and
+computation-relevant request fields.
+\item \textbf{Affinity alignment:} routing does not treat an incompatible
+cache namespace as evidence of reusable state.
+\item \textbf{Observable isolation:} an attacker's response timing does
+not reveal protected victim activity through shared execution resources.
+\end{enumerate}
+The third is a stronger objective than preventing cross-tenant cache hits.
+It is not automatically promised by a cache-salt API.
+
+For a salt-blind text index, $K_R(q)=x$, while the engine can correctly
+maintain $N_E(s_A,z)\ne N_E(s_V,z)$. Matching text can therefore influence
+co-location even though a probe cannot reuse the victim's blocks.
+Figure~\ref{fig:system} depicts this mismatch. Conversely, prepending a
+tenant namespace to the routing key can remove the shared-prefix placement
+advantage without assigning tenants to disjoint physical workers.
+
+\begin{figure*}[t]
+\centering
+\input{figures/system-overview}
+\caption{Engine cache isolation can coexist with shared execution resources.
+In the tested salt-blind routing case, victim and attacker use the same
+prefix $P$ with different salts. The router can favor the same replica,
+whose KV namespaces remain separate but whose queue and GPU are shared.
+Dashed feedback is the attacker's own response timing. The fresh-prefix
+control tests whether the signal also appears outside the shared prefix;
+its replica assignment is policy-dependent.}
+\Description{Victim and attacker requests with a common prefix and different salts pass through a cache-aware router to one replica. Two separate KV namespaces feed shared GPU and queue resources. A second replica receives a fresh-prefix control when the routing policy chooses it. Only the attacker's response timing is observed.}
+\label{fig:system}
+\end{figure*}
+
+\subsection{Research question}
+We ask whether matching a known prefix gives a co-tenant a measurable
+advantage in observing activity after engine cache isolation is enabled.
+We test two inference tasks: distinguishing active from idle victim
+intervals, and identifying which member of a finite candidate set the
+victim uses. Replica co-location is a mechanism to measure, not by itself
+a confidentiality violation. An API-visible inference result and suitable
+controls are needed to establish leakage.

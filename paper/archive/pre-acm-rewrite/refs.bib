@@ -1,0 +1,163 @@
+% Engine-level prefix-cache timing attacks
+@inproceedings{promptpeek2025,
+  title     = {{PROMPTPEEK}: {I} Know What You Asked},
+  author    = {Gu, Wenjie and others},
+  booktitle = {NDSS},
+  year      = {2025},
+  note      = {KV-sharing prompt reconstruction on a single instance}
+}
+
+@article{earlybird2024,
+  title   = {The Early Bird Catches the Leak: Unveiling Timing Side Channels in {LLM} Serving},
+  author  = {},
+  journal = {arXiv preprint arXiv:2409.20002},
+  year    = {2024}
+}
+
+@article{inputsnatch2024,
+  title   = {{InputSnatch}: Stealing Input from Language Models via Timing Side Channels},
+  author  = {},
+  journal = {arXiv preprint arXiv:2411.18191},
+  year    = {2024}
+}
+
+@inproceedings{gu2025auditing,
+  title     = {Auditing Prompt Caching in Language Model {APIs}},
+  author    = {Gu, Wenjie and others},
+  booktitle = {ICML},
+  year      = {2025},
+  note      = {arXiv:2502.07776}
+}
+
+@article{optileak2026,
+  title   = {{OptiLeak}: {RL}-Guided Prompt Reconstruction via Cache Timing},
+  author  = {},
+  journal = {arXiv preprint arXiv:2602.20595},
+  year    = {2026}
+}
+
+@article{contentioncollapse2026,
+  title   = {Contention-Induced Reliability Collapse of Cache Timing Attacks on {LLM} Serving},
+  author  = {},
+  journal = {arXiv preprint arXiv:2609.06853},
+  year    = {2026}
+}
+
+% Engine defenses
+@misc{vllm_cache_salt,
+  title        = {v{LLM} {RFC} \#16016 / {PR} \#17045: Per-Request {{\ttfamily cache\_salt}}},
+  howpublished = {\url{https://github.com/vllm-project/vllm}},
+  year         = {2025}
+}
+
+@article{safekv2025,
+  title   = {{SafeKV}: Selective Isolation for Prefix Cache Privacy},
+  author  = {},
+  journal = {arXiv preprint arXiv:2508.08438},
+  year    = {2025}
+}
+
+@article{prefixwall2026,
+  title   = {{PrefixWall} / {CacheSolidarity}},
+  author  = {},
+  journal = {arXiv preprint arXiv:2603.10726},
+  year    = {2026}
+}
+
+@article{kvgov2026,
+  title   = {{KVGov}: Principled Isolation for {KV} Caches},
+  author  = {},
+  journal = {arXiv preprint arXiv:2608.09225},
+  year    = {2026},
+  note    = {Operates strictly at the cache layer within individual inference nodes}
+}
+
+% Gateways / composition
+@article{keypooling2026,
+  title   = {{KeyPooling}: How {API} Gateways Break Language-Model Cache Isolation},
+  author  = {Sun and others},
+  journal = {arXiv preprint arXiv:2608.17485},
+  year    = {2026}
+}
+
+@inproceedings{cacheprobe2026,
+  title     = {{CacheProbe}: Auditing Shared-Credential Cache Isolation},
+  author    = {},
+  booktitle = {SAGAI @ IEEE S\&P},
+  year      = {2026},
+  note      = {arXiv:2605.30613}
+}
+
+% Practitioner / engineering
+@misc{tinfoil2026,
+  title        = {Architecting Secure Prompt Caching},
+  author       = {Verma and Servan-Schreiber},
+  howpublished = {Tinfoil blog},
+  year         = {2026},
+  month        = jul,
+  note         = {\url{https://tinfoil.sh/blog/2026-07-14-secure-prompt-caching}}
+}
+
+@misc{smg2435,
+  title        = {{smg} {PR} \#2435: Key Cache-Aware Affinity under the Request's Cache Partition},
+  howpublished = {\url{https://github.com/smg-project/smg/pull/2435}},
+  year         = {2026},
+  month        = sep
+}
+
+@misc{smg2420,
+  title        = {{smg} Issue \#2420: {{\ttfamily cache\_aware}} Routing Ignores {{\ttfamily cache\_salt}} / {{\ttfamily extra\_key}}},
+  howpublished = {\url{https://github.com/smg-project/smg/issues/2420}},
+  year         = {2026}
+}
+
+@misc{sglang21571,
+  title        = {{SGLang} {PR} \#21571: Router Silently Drops Engine-Specific Chat Fields},
+  howpublished = {\url{https://github.com/sgl-project/sglang}},
+  year         = {2026}
+}
+
+@misc{sglang48793,
+  title        = {{SGLang} Issue \#48793: {{\ttfamily cache\_salt}} Dropped on Chat / Generate},
+  howpublished = {\url{https://github.com/sgl-project/sglang/issues/48793}},
+  year         = {2026}
+}
+
+@misc{llmd_docs,
+  title        = {{llm-d} Precise Prefix-Cache Routing},
+  howpublished = {\url{https://llm-d.ai/docs/well-lit-paths/foundations/precise-prefix-cache-routing}},
+  year         = {2026}
+}
+
+% Classical cloud co-location
+@inproceedings{getoffmycloud2009,
+  title     = {Hey, You, Get Off of My Cloud: Exploring Information Leakage in Third-Party Compute Clouds},
+  author    = {Ristenpart, Thomas and Tromer, Eran and Shacham, Hovav and Savage, Stefan},
+  booktitle = {CCS},
+  year      = {2009}
+}
+
+% Systems (efficiency only)
+@misc{sglang_router,
+  title        = {{SGLang} Router / {{\ttfamily sglang-router}} 0.3.2},
+  howpublished = {\url{https://github.com/sgl-project/sglang}},
+  year         = {2025}
+}
+
+@misc{vllm_router,
+  title        = {{vLLM} Production Stack Router 0.1.17},
+  howpublished = {\url{https://github.com/vllm-project/production-stack}},
+  year         = {2025}
+}
+
+@misc{aibrix,
+  title        = {{AIBrix} v0.8.0},
+  howpublished = {\url{https://github.com/vllm-project/aibrix}},
+  year         = {2025}
+}
+
+@misc{rayserve,
+  title        = {{Ray Serve} {{\ttfamily PrefixCacheAffinityRouter}}},
+  howpublished = {\url{https://docs.ray.io}},
+  year         = {2025}
+}
