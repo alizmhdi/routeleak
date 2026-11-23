@@ -1,0 +1,160 @@
+To: maintainers@aibrix.ai
+Subject: [Security] prefix-cache routing ignores cache_salt, co-locating tenants and enabling a cross-tenant timing channel
+
+
+Hello AIBrix maintainers,
+
+We are writing privately, as your SECURITY.md asks, to report a
+cross-tenant timing issue in the gateway's prefix-cache routing strategy.
+It affects deployments that isolate tenants with vLLM's per-request
+cache_salt.
+
+
+SUMMARY
+
+The prefix-cache router keys its prefix index on the request's prompt text
+and model only; it never reads cache_salt. vLLM correctly refuses to share
+KV blocks across salts. The gateway, however, still sends a request with
+salt B to the pod that served a request with the same text under salt A.
+
+An attacker who knows or guesses a victim tenant's prompt prefix can
+therefore place its own probes on the victim's pod. That pod is busy
+whenever the victim is active, cache hit or not, so the attacker can read
+the victim's activity from its own time to first token. Salting removes
+the cache-hit signal but not this contention signal.
+
+
+AFFECTED VERSIONS
+
+Tested: the AIBrix v0.8.0 gateway with "routing-strategy: prefix-cache".
+We used the settings from your release overlay:
+
+  AIBRIX_PREFIX_CACHE_TOKENIZER_TYPE=character
+  AIBRIX_PREFIX_CACHE_BLOCK_SIZE=128
+  AIBRIX_LOAD_BALANCE_IMBALANCE_MIN_GAP=16
+  AIBRIX_PREFIX_CACHE_STANDARD_DEVIATION_FACTOR=2
+
+From reading the source, the issue is still present on main (commit
+cdae2f6, 2026-11-23); no Go code in the gateway reads cache_salt.
+
+  - pkg/plugins/gateway/gateway_req_body.go:78-86
+    The routing context receives Message / PrefixMatchText from the
+    request body. The salt is not extracted.
+
+  - pkg/plugins/gateway/algorithms/prefixcache/router.go:410-422
+    Prefix tokens come from ctx.PrefixText(), which is prompt text only.
+
+  - prefixcache/seeded_match.go:48-66 and router.go:521, 567
+    The indexer is matched and updated by (tokens, model), or by (model,
+    loraID, tokens) in KV-sync mode. Neither key contains the salt.
+
+We have not tested the KV-event-sync indexer path. From the source it
+appears to have the same property.
+
+
+REPRODUCTION (BLACK BOX)
+
+Setup: two vLLM 0.11.0 engines (Qwen2.5-1.5B-Instruct, prefix caching
+enabled, one NVIDIA L40S each) behind the AIBrix gateway in a kind
+cluster, reached through the Envoy NodePort. Every request carries its own
+cache_salt, and victim and attacker salts always differ. All requests are
+streaming requests to /v1/completions.
+
+1. Salting works at the engine.
+   We used twelve candidate 600-word prefixes. The victim primes one of
+   them; the attacker probes each candidate once with its own salt.
+   Without salts, the fastest probe finds the victim's candidate in 100%
+   of 180 trials. With distinct salts it does so in only 8% of 120 trials,
+   which is chance (8%).
+
+2. Placement ignores the salt.
+   We replaced the engines with two recording backends that log each
+   request (150 ms service time) and used fresh 400-word prefixes. A probe
+   with salt B landed on the pod that had served the same text under salt
+   A in every pair: co-location was 1.00 over 5 seeds x 60 pairs. The
+   victim requests themselves split about evenly between the two pods.
+   The "random" strategy gives 0.46-0.55.
+
+3. Contention reveals victim activity.
+   Eight victim workers repeatedly send requests that share a prefix P,
+   each with a fresh suffix. Over 60 rounds, alternately active and idle,
+   the attacker sends one probe that shares P (SHARED) and one with a
+   fresh prefix (FRESH).
+   - When the victim is active, the SHARED probe's median latency rises
+     by 92 ms; the FRESH probe's rises by 1 ms.
+   - The active-vs-idle AUC is 1.00 for SHARED and 0.68 for FRESH.
+   - All three independent runs show a reliable SHARED-over-FRESH
+     advantage (paired-bootstrap delta +0.16 to +0.44).
+   - Under "random", both probes slow down by about 50 ms and the prefix
+     advantage disappears.
+
+4. Contention identifies the victim's prefix.
+   The victim uses one of 10 candidate prefixes; the attacker probes all
+   10 and picks the slowest. This names the victim's candidate in 27% of
+   120 trials (Wilson 95% CI 20-35%). Chance is 10%, and "random" gives
+   6%. With 10 real public role prompts as the candidates, the rate is
+   32%.
+
+For comparison, the most affected router we tested, the SGLang router
+0.3.2 (which also keys on text only), reaches 100% in the same experiment.
+AIBrix scores lower mainly because a victim's first burst on a new prefix
+often spreads over both pods (78% of identification trials). A victim that
+keeps using one prefix stays on one pod, which is the case step 3
+measures.
+
+We can share the harness, the raw per-trial results, and the exact
+configurations on request.
+
+
+IMPACT
+
+Attacker requirements:
+  - be another tenant of the same model deployment, behind the same
+    gateway;
+  - know or guess candidate prefixes (for example a published system
+    prompt, a template, or a shared document);
+  - measure its own response times.
+The attacker does not need the victim's salt.
+
+What the attacker learns: when the victim is active with a given prefix,
+and which prefix from a candidate set it is using. This does not allow
+arbitrary prompt reconstruction.
+
+Who is exposed: operators who rely on per-tenant cache_salt for tenant
+isolation, as vLLM's security guidance recommends, while routing with
+prefix-cache.
+
+
+SUGGESTED FIX
+
+Scope the prefix index by the engine's cache namespace, placed before the
+text. For example, index under model + "\0" + H(cache_salt), or prefix the
+token/hash chain with a digest of the salt. Any other field the engine
+uses in its cache key (LoRA adapter, multimodal inputs) belongs in the
+same namespace.
+
+This costs no cache reuse: the engine never shares KV across salts, so
+separating differently salted requests loses no cache hits.
+
+We validated this approach by rebuilding another text-keyed router
+(SGLang router 0.3.2) with a salt-first key and no other change.
+Identification fell from 100% to 12% (chance 10%). Co-location of
+differently salted pairs fell from 1.00 to 0.48, while identical requests
+still stayed together (1.00).
+
+Note that a salt-aware key removes targeted placement only. It does not
+stop tenants who share a pod by chance or because of load balancing from
+observing each other's aggregate load.
+
+
+DISCLOSURE
+
+We are preparing an academic paper that includes this finding and would
+like to coordinate with you. We propose public disclosure on [DATE, e.g.
+2027-02-21, 90 days from this report] or when a fix is released, whichever
+comes first. We are happy to adjust this timeline. Please also let us know
+whether and how you would like to be credited.
+
+Best regards,
+[Your name]
+[Affiliation / contact]
