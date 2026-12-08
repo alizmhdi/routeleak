@@ -1,0 +1,137 @@
+\section{ReplicaScope Design}
+\label{sec:design}
+\sys\ tests each isolation property with the evidence that can establish
+it (Fig.~\ref{fig:workflow}). An instrumented audit establishes forwarding
+and placement as operator ground truth. A separate timing experiment
+restricts the inference rule to what the attacker observes. Both follow one
+principle: change a single relevant input while holding the prefix text or
+victim state fixed, so that any difference in outcome can be attributed to
+that input.
+
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{\input{figures/fig-pipeline}}
+\caption{The \sys\ pipeline. Request pairs that differ in one field pass
+through an unmodified router. Recording backends provide operator ground
+truth for field preservation \stepnum{1} and placement \stepnum{2}; they are
+never visible to the attacker. Observable isolation \stepnum{3} is judged
+on real engines from the probe's own latency alone. Audit and timing
+experiments are separate runs.}
+\Description{Pipeline from a request generator through the router under test to recording backends, which answer field-preservation and affinity questions, and to real engines, which answer the observable-isolation question using probe latency only.}
+\label{fig:workflow}
+\end{figure*}
+
+\subsection{Differential forwarding and placement audit}
+\label{sec:audit-design}
+A router can break isolation before any timing is involved, by dropping a
+namespace field or by ignoring it when choosing a worker. The audit
+therefore replaces the engines with recording backends that log each
+forwarded body, its relevant fields, and the worker that received it.
+Comparing the submitted request with the logged one detects a field lost
+during parsing or reserialization. Preservation is necessary but not
+sufficient: the audit cannot show that an engine interprets a preserved
+field correctly.
+
+To measure placement, the harness first sends a set of distinct prefixes,
+records the worker serving each, and then replays them in random order
+while changing one field. Two details matter. Replaying in the victim's
+order lets a round-robin counter partly align the two sequences and mimic
+affinity (Section~\ref{sec:setup}). Prefixes should also be fresh for every measurement, because
+routers keep their prefix indexes across measurements and a reused prefix
+may already be attached to several workers. For $m$ matched victim/probe pairs,
+the co-location rate is
+\begin{equation}
+ C=\frac{1}{m}\sum_{i=1}^{m}\mathbf{1}[r_i^{V}=r_i^{A}].
+\end{equation}
+Independent uniform placement on $N$ replicas gives $C=1/N$; the harness
+also records the empirical worker balance for skewed selection. Because the
+backends observe the routing decision directly, the audit needs no GPU and
+no timing model. Where replicas run inside the serving framework rather than
+behind HTTP, the recording backend is an engine stub behind the unmodified
+server and router. A high $C$, however, shows only affinity; we call it
+leakage only after a timing experiment confirms it is API-visible.
+
+\subsection{Two timing oracles with opposite decision rules}
+\label{sec:oracles}
+Both oracles use one measurement: $T$ is the attacker's time from
+submitting a streamed request to its first stream event, not a full
+completion. Section~\ref{sec:setup} explains this choice and checks it
+against complete generations.
+
+\paragraph{Cache-hit oracle (baseline).}
+The victim primes one prefix from $\{P_1,\ldots,P_K\}$ and stops. The
+attacker probes all candidates in random order and chooses
+\begin{equation}
+ \widehat{k}_{\mathrm{cache}}=\arg\min_k T(P_k),
+\end{equation}
+since reusable cached state shortens the response. Each trial uses fresh
+random candidates to limit carryover. Distinct victim and attacker salts
+are the control for this mechanism.
+
+\paragraph{Activity through contention.}
+The harness labels each round active or idle at random. In an active
+round, concurrent victim workers repeatedly submit requests containing $P$
+with fresh suffixes. The attacker sends a \shared\ probe containing $P$ and
+a \fresh\ probe with a newly generated prefix, in random order; each carries
+a fresh salt and requests one output token. A larger $T$ scores the round
+as active. Victim and probe traffic use separate HTTP clients and
+connection pools, so probe timings exclude victim-side connection queueing.
+
+The \fresh\ probe controls for load effects outside the chosen prefix. It
+is not guaranteed to reach a different replica, since its placement
+depends on the policy. We report $A_S=\mathrm{AUC}(T_{\shared})$,
+$A_F=\mathrm{AUC}(T_{\fresh})$, and the prefix selectivity
+\begin{equation}
+ \Delta_{\mathrm{prefix}}=A_S-A_F.
+\end{equation}
+A positive $\Delta_{\mathrm{prefix}}$ means the shared prefix discriminates
+activity better in this workload. It is a descriptive contrast, not a
+causal decomposition of latency or proof of tenant attribution.
+
+\paragraph{Candidate identification through contention.}
+The victim repeatedly uses one of $K$ candidate prefixes while the attacker
+probes all candidates under fresh salts and chooses
+\begin{equation}
+ \widehat{k}_{\mathrm{load}}=\arg\max_k T(P_k).
+\end{equation}
+This reverses the cache-hit rule: the signature is a slow probe on a busy
+worker rather than a fast hit. A prime-only control teaches the router the
+victim's prefix but omits sustained victim load, testing whether
+identification requires ongoing activity rather than a stored prefix
+entry.
+
+\subsection{Aligning the routing namespace}
+\label{sec:repair-design}
+A salt-aware router can still co-locate requests whose \emph{other}
+computation-relevant fields differ. Our repair extends such a router's
+existing cache partition with a digest $D(z)$ of non-text content and
+chat-template parameters, derives a namespace marker $M$ from that
+partition, and uses
+\begin{equation}
+ K_R(q)=M(s,\text{extra key},\text{adapter},D(z))\;\Vert\;x.
+\end{equation}
+Top-level template keys are sorted before hashing, and non-text content
+parts are serialized before their digest is computed. Plain-text requests
+without additional fields keep their existing keys. The prototype's 64-bit
+digest discriminates requests; it is not an authenticated boundary or a
+collision-resistance guarantee.
+
+The marker must precede the text (Fig.~\ref{fig:keyorder}). With
+$K_R(q)=x\Vert M$, a longest-prefix index matches the long shared $x$
+before it reaches the discriminator, so the probe still inherits the
+victim's replica. Our first, suffix-based implementation failed exactly
+this way in real-router testing. Placing $M$ first makes requests in
+different namespaces diverge at the root of the index. The repair aligns
+the tested fields with placement; it does not reserve separate hardware
+for each namespace.
+
+\begin{figure}[t]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/fig-keyorder}}
+\caption{Key order in a longest-prefix routing index. (a)~A trailing
+namespace marker leaves the shared text as the probe's match, so the probe
+follows the victim to $R_1$. (b)~A leading marker splits namespaces at the
+root; the probe matches nothing and falls back to load balancing.}
+\Description{Two radix trees. With the marker after the text, the probe matches the whole shared prefix and is routed to the victim's replica. With the marker first, the probe's match is empty.}
+\label{fig:keyorder}
+\end{figure}

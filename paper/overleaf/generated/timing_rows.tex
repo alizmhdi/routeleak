@@ -1,0 +1,17 @@
+SGLang & cache-aware & \textbf{100\%} & 9\% & 1.00 & 0.78 & $\mathbf{+0.22}$\,{\scriptsize$[+0.14, +0.31]$} & $92\,/\,1$ & \textbf{100\%} & \textbf{81\%} & 14\% \\
+ & round-robin & --- & --- & 1.00 & 1.00 & $0.00$\,{\scriptsize$[0.00, 0.00]$} & $43\,/\,49$ & 11\% & --- & --- \\
+AIBrix & prefix-cache & \textbf{100\%} & 8\% & 1.00 & 0.68 & $\mathbf{+0.32}$\,{\scriptsize$[+0.16, +0.44]$} & $92\,/\,1$ & \textbf{27\%} & \textbf{32\%} & 13\% \\
+ & random & --- & --- & 0.98 & 0.97 & $+0.01$\,{\scriptsize$[0.00, +0.03]$} & $50\,/\,48$ & 6\% & --- & --- \\
+Ray Serve & prefix & \textbf{100\%} & 13\% & 0.99 & 0.65 & $\mathbf{+0.33}$\,{\scriptsize$[+0.25, +0.43]$} & $58\,/\,2$ & \textbf{45\%} & \textbf{40\%} & 5\% \\
+ & power of two & --- & --- & 0.92 & 0.93 & $-0.01$\,{\scriptsize$[-0.08, +0.04]$} & $37\,/\,30$ & 10\% & --- & --- \\
+\addlinespace
+\multicolumn{11}{@{}l}{\emph{Salt-scoped affinity key}}\\
+vLLM router & cache-aware & \textbf{100\%} & 3\% & 0.93 & 0.90 & $+0.03$\,{\scriptsize$[-0.03, +0.08]$} & $4\,/\,4$ & 11\% & \textbf{18\%} & 12\% \\
+ & round-robin & --- & --- & 1.00 & 1.00 & $0.00$\,{\scriptsize$[0.00, 0.00]$} & $50\,/\,53$ & 8\% & --- & --- \\
+SMG & cache-aware & \textbf{100\%} & 8\% & 0.69 & 0.67 & $+0.02$\,{\scriptsize$[-0.01, +0.08]$} & $2\,/\,2$ & 4\% & 8\% & 7\% \\
+ & round-robin & --- & --- & 1.00 & 1.00 & $0.00$\,{\scriptsize$[0.00, 0.00]$} & $48\,/\,47$ & 10\% & --- & --- \\
+SGLang & salt-first key & --- & --- & 0.55 & 0.50 & $+0.05$\,{\scriptsize$[+0.02, +0.11]$} & $0\,/\,0$ & 12\% & --- & --- \\
+\addlinespace
+\multicolumn{11}{@{}l}{\emph{SGLang cache-aware, attacker and workload variants}}\\
+SGLang & fixed attacker salt & --- & --- & 1.00 & 0.44 & $\mathbf{+0.56}$\,{\scriptsize$[+0.38, +0.65]$} & $73\,/\,0$ & \textbf{100\%} & --- & --- \\
+ & full generations & --- & --- & 1.00 & 0.79 & $\mathbf{+0.21}$\,{\scriptsize$[+0.12, +0.27]$} & $6\,/\,1$ & \textbf{63\%} & --- & ---

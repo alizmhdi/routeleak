@@ -1,0 +1,329 @@
+\section{Evaluation}
+\label{sec:eval}
+We ask (1)~whether salting suppresses the cache-hit oracle, (2)~behind
+which routers contention still reveals victim activity and prefix,
+(3)~whether the routing key is the cause, (4)~how robust the leak is, and
+(5)~whether the placement audit predicts it and namespace-first repair
+works. Table~\ref{tab:summary} summarizes the answers by router and
+property; Table~\ref{tab:timing} gives the timing results.
+
+\begin{table}[t]
+\caption{Evidence per cache-aware router and isolation property. Field
+preservation: does the salt reach the backend on the chat endpoint?
+Co-location $C$ (mean over seeds) is measured on recording backends,
+where uniform placement gives 0.5. $\Delta_{\mathrm{prefix}}$ (mean over
+three runs) and identification accuracy among $K{=}10$ candidates use real
+engines and the probe's latency only. Bold marks a failed property;
+``---'' marks a test we did not run.}
+\label{tab:summary}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & Fields & \multicolumn{2}{c}{Affinity ($C$)} & \multicolumn{2}{c}{Observable}\\
+\cmidrule(lr){2-2}\cmidrule(lr){3-4}\cmidrule(l){5-6}
+Router & chat salt & salt & image / tmpl. & $\Delta_{\mathrm{prefix}}$ & ID \\
+\midrule
+SGLang 0.3.2 & \textbf{dropped} & \textbf{1.00} & \textbf{1.00} / \textbf{1.00} & $\mathbf{+0.22}$ & \textbf{100\%} \\
+\quad salt-first key & kept & 0.48 & --- & $+0.05$ & 12\% \\
+AIBrix 0.8.0 & kept & \textbf{1.00} & \textbf{1.00} / \textbf{1.00} & $\mathbf{+0.32}$ & \textbf{27\%} \\
+Ray Serve 2.52 & kept & \textbf{1.00} & \textbf{1.00} / \textbf{1.00} & $\mathbf{+0.33}$ & \textbf{45\%} \\
+vLLM 0.1.17 & kept & skewed$^{\dagger}$ & --- & $+0.03$ & 11\% \\
+SMG, stock & kept$^{\ddagger}$ & 0.55 & \textbf{1.00} / \textbf{1.00} & $+0.02$ & 4\% \\
+SMG, patched & --- & 0.46 & 0.56 / 0.51 & --- & --- \\
+\bottomrule
+\multicolumn{6}{@{}p{\columnwidth}@{}}{\scriptsize $^{\dagger}$Most victims went
+to one worker, so $C$ is uninformative; the key is salt-scoped in source
+(\texttt{v0.1.17}). $^{\ddagger}$SMG 1.15.0 release; other SMG cells use
+builds from commit \texttt{96f8bd0}.}
+\end{tabular}
+\end{table}
+
+\begin{table*}[t]
+\caption{End-to-end timing with distinct victim and attacker salts; each
+row pools three independent runs. Cache-hit oracle: arg-min accuracy among
+$K{=}12$ candidates (guessing 8\%). Activity: mean AUC of the \shared\ and
+\fresh\ probes, $\Delta_{\mathrm{prefix}}$ with the range of run means, and
+each probe's shift, its active-round minus idle-round median latency (ms).
+Identification: arg-max accuracy among $K{=}10$ candidates (guessing 10\%)
+with random-text candidates, public role prompts, and a prime-only victim.
+Bold: every run's bootstrap interval for $\Delta_{\mathrm{prefix}}$
+excludes zero, or the pooled Wilson interval lies above guessing.
+``---'': not run.}
+\label{tab:timing}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{@{}llccccccccc@{}}
+\toprule
+ & & \multicolumn{2}{c}{Cache-hit oracle} & \multicolumn{4}{c}{Activity} & \multicolumn{3}{c}{Identification}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-8}\cmidrule(l){9-11}
+Router & Policy & no salt & salts & $A_S$ & $A_F$ & $\Delta_{\mathrm{prefix}}$ [range] & shift S\,/\,F & random & prompts & prime only\\
+\midrule
+\multicolumn{11}{@{}l}{\emph{Salt-blind affinity key}}\\
+\input{generated/timing_rows}\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Setup and measurement}
+\label{sec:setup}
+\paragraph{Testbed.}
+Every timing experiment uses two vLLM 0.11.0 engines serving
+Qwen2.5-1.5B-Instruct~\cite{qwen25}, one per NVIDIA L40S GPU, with an
+8,192-token context limit, on one of two identical hosts. Each router runs
+a prefix-affine policy and a non-affine control: \texttt{sglang-router}
+0.3.2 and \texttt{vllm-router} 0.1.17 with \texttt{cache\_aware} and
+\texttt{round\_robin}; SMG, built from commit \texttt{96f8bd0}, with the
+same two policies; the AIBrix 0.8.0 gateway~\cite{aibrix} with
+\texttt{prefix-cache} and \texttt{random}, in a kind cluster whose two model
+pods forward TCP to the engines; and Ray Serve 2.52 with
+\texttt{PrefixCacheAffinityRouter} and power-of-two choices, whose two
+replicas each run their own engine. Below, \emph{SGLang} and \emph{vLLM
+router} name router packages, not engines. SGLang, AIBrix, and Ray Serve
+key affinity on prompt text alone; the vLLM router prefixes its key with a
+digest of the LoRA name and salt, which we verified in its source at
+\texttt{v0.1.17}, and SMG derives a routing namespace from the
+salt~\cite{smg_partition}. The field audit finds that SGLang drops the
+salt on its chat and \texttt{/generate} endpoints, as an open upstream
+issue also reports~\cite{sglang_salt_issue}; all timing experiments
+therefore use \texttt{/v1/completions}, which preserves the salt on all
+five routers. These are version-specific measurements.
+
+\paragraph{Same-router ablation.}
+We rebuild \texttt{sglang-router} 0.3.2 from source with only a
+namespace-first key, which places a digest of the salt and extra key
+before the text (Section~\ref{sec:repair-design}); all other settings
+match the stock runs.
+
+\paragraph{Placement audit.}
+The audit runs SGLang, the AIBrix gateway, and Ray Serve over two
+recording backends with a 150\,ms simulated service time, so that
+concurrent priming creates queue pressure; for Ray Serve, which hosts
+replicas in process, only the engine is replaced by a recording stub
+through Ray's engine-class hook. Prefixes are fresh for every measurement
+and probes run in random order (Section~\ref{sec:audit-design}); replayed
+in victim order, SGLang's round-robin control read 0.67--0.87. The salt
+varies on \texttt{/v1/completions}; images and template parameters vary on
+chat under a common salt.
+
+\paragraph{Workloads and sample sizes.}
+Every timing configuration runs three times with independent seeds, with a
+fresh router process per run for SGLang, the vLLM router, and SMG. Per run,
+the cache-hit baseline uses $K=12$ random 600-word candidates, one victim
+priming request, and one probe per candidate, with 60 trials without salt
+and 40 with distinct salts. Contention experiments use random 400-word
+prefixes and fresh 200-word victim suffixes; by default, eight concurrent
+victim workers are active, with 0.8\,s ramp-up and drain waits and a
+0.05\,s gap between probes. Per run, activity uses 60 rounds, and
+identification with $K=10$, its prime-only control, and its realistic
+variant use 40 trials each. The realistic variant draws the candidates
+from 1,691 public role prompts of 80--600 words~\cite{awesome_prompts};
+37\% begin with ``Act as'' or ``I want you to act as'', so candidates often
+share an opening. The concurrency sweep uses 30 rounds per setting and the
+background-traffic run 40. The placement audit and the SMG study test each
+field with five seeds of 60 prefix pairs; for Ray Serve, ten more seeds
+repeat the salt and identical-request conditions with and without a 15\,s
+pause after priming. We report outcomes as percentages of pooled trials.
+
+\paragraph{Timing semantics.}
+The client returns at the first nonterminal \texttt{data:} event of each
+stream without checking for a generated token, so $T$ is the time to first
+stream event rather than to first token. Victim workers request up to 128
+tokens but close each stream at its first event, so the active workload
+is repeated streaming-request contention. This relies on the stack
+cancelling closed requests, which we verified for every router: after 16
+streams closed, no request remained running on the engines (or, for Ray
+Serve, its replicas), unlike held-open streams. A first AIBrix pass
+through \texttt{kubectl port-forward} delayed cancellation, let abandoned
+generations pile up on both engines, and was discarded. Section~\ref{sec:robust} also checks complete generations. The
+measurements show end-to-end timing effects and do not separate queueing,
+prefill, decode, router, and cancellation costs.
+
+\paragraph{Statistics.}
+We recompute AUCs from raw per-round timings and take percentile 95\%
+intervals from 3,000 paired-row bootstrap samples within each run,
+preserving the \shared/\fresh\ pairing. These intervals assume
+exchangeable rounds, so we treat a $\Delta_{\mathrm{prefix}}$ as reliable
+only if every run's interval excludes zero. AUC saturates when latencies
+are tightly concentrated, so we also report each probe's shift.
+Accuracies pool the three runs and use 95\% Wilson intervals.
+
+\subsection{Salting suppresses the cache-hit oracle}
+\label{sec:cache-results}
+Without salt, the cache-hit oracle identifies the victim's candidate in
+every trial behind all five prefix-affine policies (Table~\ref{tab:timing}).
+With distinct salts, accuracy falls to 3--13\%, against 8\% for guessing;
+an earlier single run on Ray Serve gave 25\%. Salting thus removes the
+tested cache-reuse oracle on every router.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_ident5}
+\caption{Candidate identification with distinct salts. Each dot is one
+trial (three runs pooled): the latency of the probe for the victim's
+candidate minus the median of the other nine. Black bars mark medians;
+right labels give arg-max accuracy (guessing 10\%). One Ray Serve trial
+(+250\,ms) lies beyond the axis.}
+\Description{Strip plots of per-trial latency differences for six router configurations. SGLang's victim candidate is about 91 ms slower in every trial and identified in all trials; Ray Serve's is about 44 ms slower with a wide spread and 45 percent accuracy; AIBrix's differences are bimodal, near zero or about 90 ms, with 27 percent accuracy; the salt-first SGLang key, the vLLM router, and SMG cluster near zero at chance accuracy.}
+\label{fig:ident}
+\end{figure}
+
+\subsection{Contention leaks behind salt-blind keys}
+\label{sec:activity-results}
+\paragraph{Activity.}
+Behind SGLang, the \shared\ probe's median latency rises by 92\,ms when
+the victim is active (125--130 vs.\ 35--36\,ms), and in every run each
+active-round latency exceeds every idle-round latency ($A_S=1.00$). The
+\fresh\ probe moves by about 1\,ms. Its idle latencies are so concentrated
+that this still yields $A_F=0.70$--$0.86$, so $\Delta_{\mathrm{prefix}}$
+($+0.14$ to $+0.31$, every interval excluding zero) understates the
+contrast; Fig.~\ref{fig:teaser} shows an earlier run with $+0.46$. Behind
+AIBrix, the shifts match SGLang's (92 vs.\ 1\,ms, $\Delta_{\mathrm{prefix}}$
+$+0.16$ to $+0.44$). Ray Serve shows the same pattern at a smaller scale:
+the \shared\ probe shifts by 58\,ms, the \fresh\ probe by 2\,ms, and
+$\Delta_{\mathrm{prefix}}$ is $+0.25$ to $+0.43$.
+The non-affine controls remove the prefix advantage but not the leak:
+under round-robin and random placement, both probes slow by 43--53\,ms and
+separate active from idle rounds almost perfectly (AUC $\ge 0.97$), and Ray
+Serve's power-of-two control behaves similarly (30--37\,ms, AUC
+0.92--0.93). Tenants sharing a replica thus
+observe aggregate load.
+
+\paragraph{Identification.}
+With $K=10$ candidates, the slowest-probe rule identifies the victim's
+candidate in every trial behind SGLang (100\%, Wilson interval 97--100\%)
+and in 45\% (36--54\%) behind Ray Serve; the victim's candidate is a median
+91 and 44\,ms slower than the other nine (Fig.~\ref{fig:ident}). Ray
+Serve's differences spread widely, so the arg-max rule errs more often.
+Behind AIBrix, accuracy is 27\% (20--35\%), and the differences are
+bimodal. Operator metrics show why: in 78\% of AIBrix trials, the victim's
+requests were running on both engines when the probes began, whereas they
+stayed on one engine in every SGLang trial and in every AIBrix activity
+round, which reuses one prefix. A candidate the victim has only just
+started using is thus often spread across replicas, leaving no slower
+replica to find. A prime-only victim reduces accuracy to 5--14\% behind
+the three routers, so identification requires sustained activity, not a
+stored prefix entry; the non-affine controls give 6--11\%.
+
+\paragraph{Salt-scoped keys.}
+Behind the vLLM router and SMG, whose keys include the salt, both probes
+shift by only 2--4\,ms, every $\Delta_{\mathrm{prefix}}$ lies within
+$[-0.03,+0.08]$, and identification is at chance (11\% and 4\%). Victim
+load stays on one engine, but salted probes do not follow it there; in the
+few SMG trials where the victim's probe reached the busy replica, other
+probes usually did too (Fig.~\ref{fig:ident}).
+
+\subsection{The routing key causes the leak}
+\label{sec:ablation-results}
+The routers above differ in more than their keys, so we change only the
+key. With the namespace-first key, the SGLang router no longer sends the
+\shared\ probe to the victim's replica: its median is 36\,ms in active and
+idle rounds alike, $A_S$ falls from 1.00 to 0.55, and identification falls
+from 100\% to 12\%, the guessing rate (Fig.~\ref{fig:ident}). On recording
+backends, the same build lowers salt co-location from 1.00 to 0.48 (95\%
+Student $t$ interval $[0.41,0.55]$) while identical requests stay together
+(1.00). A salt-scoped key thus removes the contention oracle in the router
+where it was strongest.
+
+\subsection{Robustness}
+\label{sec:robust}
+\paragraph{Fixed attacker salt.}
+An identity-bound deployment gives the attacker one salt for all probes.
+With a fixed salt, the attacker's earlier probes warm its own cache, so
+idle \shared\ probes become faster (18--19 vs.\ 35\,ms). Activity still
+separates perfectly ($A_S=1.00$, 73\,ms shift) and identification stays at
+100\%, so the attack does not need fresh salts.
+
+\paragraph{Full generations.}
+When victims complete every 128-token generation and a probe counts only
+once a token arrives and its stream ends, the \shared\ shift shrinks to
+6\,ms, consistent with victim work moving from repeated prefill to
+decoding. $A_S$ remains 1.00 in every run, and identification succeeds in 63\% of trials (54--71\%).
+
+\paragraph{Real prompts.}
+With candidates drawn from public role prompts, identification succeeds in
+81\% of trials (73--87\%) behind SGLang, 40\% (32--49\%) behind Ray Serve,
+and 32\% (24--40\%) behind AIBrix.
+Behind the salt-scoped routers, it succeeds in 8\% (SMG) and 18\% (vLLM
+router, 12--26\%); the latter slightly exceeds guessing, which we do not
+explain.
+
+\paragraph{Victim load.}
+With 1, 2, 4, and 8 victim workers, SGLang's mean \shared\ shift is 8,
+20, 37, and 92\,ms, and $A_S$ is at least 0.94 in every run. The \fresh\
+probe shifts by at most 7\,ms, but its concentrated latencies still give
+$A_F=0.53$--$0.99$ at one to four workers, so $\Delta_{\mathrm{prefix}}$
+is reliable only at eight. The vLLM router's mean \shared\ shift stays
+within 5\,ms at every setting.
+
+\paragraph{Background traffic.}
+With four more workers issuing fresh-prefix requests, SGLang keeps
+$A_S=1.00$ (117--131 vs.\ 42--46\,ms). The background load also slows the
+\fresh\ probe by 17\,ms, narrowing $\Delta_{\mathrm{prefix}}$ to $+0.06$
+to $+0.14$, which still excludes zero in every run. On the vLLM router,
+both probes shift by about 16\,ms.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_affinity}
+\caption{Placement over two recording backends: each router's
+prefix-affine policy (filled) and non-affine control (hollow). Mean over seeds
+with 95\% Student $t$ interval; ticks are individual seeds.
+The salt row uses \texttt{/v1/completions}, the others chat; the dotted
+line marks uniform placement.}
+\Description{Three small dot plots, one per router. For SGLang and AIBrix, the prefix-affine policy co-locates every pair for identical requests, salt, image, and template variants, while the control stays near one half. Ray Serve is similar.}
+\label{fig:affinity}
+\end{figure}
+
+\subsection{Placement audit predicts the precondition}
+\label{sec:affinity-results}
+All three text-keyed policies co-locate every pair in every seed when only
+the salt, the image, or the template parameters differ ($C=1.00$;
+Fig.~\ref{fig:affinity}), although victims split almost evenly between the
+workers (empirical chance 0.50--0.52). Each non-affine control stays near
+chance (mean $C$ 0.46--0.55), so the effect comes from prefix affinity, not
+from the harness. The exceptions are Ray Serve fallbacks: in 4\% of Ray
+measurements without a pause, with identical requests and with distinct
+salts alike, every probe went to one worker. This matches the router's
+switch to power-of-two choices when queue lengths differ by more than ten,
+which a priming burst can trigger; no measurement with a 15\,s pause after
+priming showed it. The timing results follow this precondition: the
+three routers that co-locate differently salted pairs are exactly those
+behind which the \shared\ probe tracks victim activity.
+The vLLM router sent most victims in a run to one worker, leaving $C$
+uninformative, so we read its key from source.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_fix}
+\caption{Stock versus patched SMG over recording backends. Markers and
+whiskers show the mean over seeds with a 95\% Student $t$ interval
+($t_{4,0.975}=2.776$); ticks show individual seeds. The dotted line is the
+uniform 0.5 reference, not an isolation guarantee.}
+\Description{Horizontal dot plot of co-location rates. Both stock and patched routers keep identical-request co-location at one. Stock co-locates image and template variants at one; patched reduces them to 0.557 and 0.510. LoRA, extra key, and salt stay near one half for both.}
+\label{fig:fix}
+\end{figure}
+
+\subsection{Namespace repair for omitted fields}
+\label{sec:fix-results}
+SMG already keys on the salt but not on images or template parameters. We
+compare stock and patched SMG binaries built from commit \texttt{96f8bd0}
+with \texttt{openai-protocol} 1.14.0, both using \texttt{cache\_aware} over
+two recording backends. Images and template parameters vary under a
+\emph{common} salt to isolate those fields. The image payloads are
+routing-test sentinels, not valid images, so the experiment measures
+router selection, not multimodal inference.
+
+Stock SMG co-locates image- and template-varied requests in every pair
+($C=1.000$; Fig.~\ref{fig:fix}). The patch reduces co-location to 0.557
+(95\% Student $t$ interval over seeds $[0.477,0.636]$) for images and to
+0.510 ($[0.447,0.573]$) for template parameters; both intervals include
+the uniform 0.5 reference. Identical-request affinity stays at 1.000 in
+both binaries, and the LoRA, extra-key, and salt conditions, which SMG
+already namespaces, stay near 0.5. A rerun with fresh prefixes and
+shuffled probes agrees (patched 0.487 and 0.467). We did not measure throughput,
+cache-hit ratio, valid-image inference, or contention on the patched
+binary, so the test does not demonstrate zero overhead or complete tenant
+isolation.

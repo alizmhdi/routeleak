@@ -1,0 +1,90 @@
+\section{Introduction}
+\label{sec:intro}
+LLM services increasingly serve many applications from a shared pool of
+model replicas. Requests from one application often repeat a system
+instruction, a document preamble, or a conversation history, and reusing
+the key--value (KV) states of that shared prefix avoids recomputing
+it~\cite{pagedattention,sglang_paper}. Cache-aware routers extend this reuse
+across replicas: instead of treating workers as interchangeable, they send
+each request to the worker most likely to hold its
+prefix~\cite{preble,sglang_router,vllm_router,rayserve}.
+
+Shared prefix caches are also a known side channel. A cache hit shortens
+the response time, which lets an attacker test whether another tenant
+recently submitted a candidate prompt~\cite{promptpeek,earlybird,inputsnatch,gu_auditing}.
+Serving engines therefore support per-request cache salts that partition
+reuse by tenant~\cite{vllm_prefix}, and the natural test of this defense is
+whether a request carrying a different salt can still hit the victim's
+blocks.
+
+That test covers only one layer of the serving stack. The engine can honor
+a salt that the router in front of it ignores. Consider two customers of an
+application with a public system prompt $P$ (Fig.~\ref{fig:teaser}).
+Distinct salts prevent the attacker from reusing the victim's KV blocks,
+but a router whose affinity index is keyed on text alone sends both to the
+same replica, where their requests share one scheduler queue and GPU. The
+attacker's probe misses the victim's cache, yet waits behind the victim's
+work. Testing for this exposure is difficult because it spans three
+properties that no single observation establishes: whether the salt reaches the
+engine, whether two requests share a replica, and whether that sharing
+changes what the attacker can measure. The operator can see placement but
+not what an attacker can infer; the attacker sees only its own latency.
+
+Our key observation is that, behind a salt-blind router, salting reverses
+the attacker's decision rule rather than removing the signal. Without salt,
+the victim's candidate prefix is the \emph{fastest} probe, because it hits
+the cache. With salt, it becomes the \emph{slowest} probe, because it lands
+on the replica the victim keeps busy. Fig.~\ref{fig:teaser} (right) shows
+this behind a production router with salts enforced: the latency of the
+attacker's shared-prefix probe tracks the victim's on/off schedule, whereas
+a probe with a fresh prefix does not.
+
+We build \sys, a differential testing framework that checks the three
+properties separately (Fig.~\ref{fig:workflow}). It treats the router as a
+black box and sends request pairs that differ in exactly one field through
+it, unmodified. Recording backends then establish field preservation and
+placement as operator ground truth, and real engines measure leakage using
+only the attacker's response timing. Controlled changes to salts,
+prefixes, routing policy, and victim load separate cache-hit leakage from
+contention-based inference. The same tests guide repair: a routing key
+must cover every field that changes the computation, and must place the
+tenant namespace \emph{before} the text, because a longest-prefix index
+otherwise matches the long shared text before it reaches a trailing
+discriminator (Fig.~\ref{fig:keyorder}).
+
+We apply \sys\ to five open-source routers used in production serving
+stacks: the SGLang and vLLM routers, SMG, AIBrix, and Ray Serve. The
+SGLang router silently drops the salt on its chat endpoint, so salts sent
+there never reach the engine. Where salts do reach it, they reduce the
+cache-hit oracle to near chance behind all five routers. Three of the routers,
+however, key affinity on prompt text alone and place differently salted
+tenants on one replica. Behind all three, a probe that shares the victim's
+prefix detects victim activity in every run, and the slowest of ten
+candidate probes identifies the victim's prefix well above the 10\%
+guessing rate: in every trial behind SGLang, and in 45\% and 27\% of
+trials behind Ray Serve and AIBrix; with public role prompts as
+candidates, accuracy is 81\%, 40\%, and 32\%. Behind the vLLM router and
+SMG, which scope affinity by salt, identification of random candidates
+stays at chance, and
+changing only the SGLang router's key to a namespace-first key reduces it
+from 100\% to 12\%. SMG still routes by text alone when requests differ
+only in image content or template parameters; a namespace-first key brings
+both to near-chance co-location while keeping identical requests together.
+
+This paper makes three contributions:
+\begin{itemize}
+\item \textbf{A layered test methodology.} \sys\ separates field
+preservation, affinity alignment, and observable isolation, and keeps
+operator ground truth apart from attacker-visible evidence, so each
+isolation claim is tied to the evidence that supports it.
+\item \textbf{Evidence that engine salting does not imply observable
+isolation.} Behind three salt-blind routers, contention-based activity
+inference and candidate identification survive distinct salts across
+repeated runs, with fresh-prefix, prime-only, non-affine, fixed-salt,
+full-generation, real-prompt, load, and background-traffic checks.
+Salt-scoped keys, including a same-router ablation, remove the signal.
+\item \textbf{A validated routing-key repair.} A namespace-first key
+removes the contention oracle from one router and the tested
+field-dependent affinity from another. We also delimit what placement
+repair does and does not guarantee.
+\end{itemize}

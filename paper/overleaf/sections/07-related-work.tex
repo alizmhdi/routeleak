@@ -1,0 +1,51 @@
+\section{Related Work}
+\paragraph{Prompt-cache timing attacks.}
+PROMPTPEEK studies prompt leakage through shared KV
+caches~\cite{promptpeek}. EarlyBird analyzes timing channels in serving
+systems, including shared caches and GPU memory
+allocation~\cite{earlybird}. InputSnatch combines candidate construction
+with timing analysis for input theft~\cite{inputsnatch}. Gu et al.
+audit cache behavior through deployed language-model
+APIs~\cite{gu_auditing}. Our unsalted baseline uses the same hit/miss
+distinction; we ask how replica affinity shapes observable
+contention once distinct salts suppress that reuse. Our task is
+closed-world identification, not arbitrary reconstruction.
+
+\paragraph{Serving efficiency and interference.}
+Orca introduces iteration-level scheduling and selective batching for
+autoregressive workloads~\cite{orca}. Sarathi-Serve uses chunked prefill
+and stall-free scheduling to manage the throughput--latency
+tradeoff~\cite{sarathi}. DistServe separates prefill and decode resources
+to reduce interference between those phases~\cite{distserve}. These
+systems establish that latency depends on how requests share execution
+resources; we measure a security consequence of that sharing without
+attributing it to one scheduler component.
+
+\paragraph{Load as a source of uncertainty or signal.}
+Abu Bakar measures degradation of KV-cache timing reliability under
+multi-tenant contention~\cite{contention_collapse}. We ask instead whether
+repeated work on a prefix-affine replica itself becomes the signal.
+
+\paragraph{Cache isolation and request composition.}
+vLLM documents per-request salts for separating prefix-cache
+reuse~\cite{vllm_prefix}. SafeKV selectively isolates sensitive cached
+state~\cite{safekv}, while KVGov uses per-principal salting as a cache
+governance mechanism~\cite{kvgov}. KeyPooling examines how API relay
+paths map customers to upstream cache identities~\cite{keypooling}.
+We focus on the distinction between cache identity and
+worker placement, and do not evaluate these defenses as
+complete systems.
+
+\paragraph{Replica placement and differential testing.}
+Preble balances distributed KV reuse with load, and Mooncake pairs a
+disaggregated KV cache with cache-centric scheduling~\cite{preble,mooncake}.
+Parrot exposes application-level request relationships~\cite{parrot}.
+The SGLang and vLLM routers, AIBrix, and Ray Serve use prefix affinity for
+locality~\cite{sglang_router,vllm_router,aibrix,rayserve}. SMG already aligns
+affinity with cache partitions~\cite{smg_partition}; our repair extends
+that mechanism to omitted fields. Cloud co-residence work separates
+obtaining shared placement from exploiting the resulting
+channel~\cite{getoffmycloud}. \sys\ applies that distinction to chosen
+prompt prefixes and, in the spirit of differential testing, compares what
+a router receives, forwards, and places while keeping operator ground truth
+apart from API-only inference.

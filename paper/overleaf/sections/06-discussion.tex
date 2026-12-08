@@ -1,0 +1,75 @@
+\section{Defenses and Limitations}
+\label{sec:discussion}
+\subsection{Match each defense to its guarantee}
+\paragraph{Preserve and bind the namespace.}
+Gateways and routers must carry the cache partition to the engine, and the
+deployment must prevent a client from selecting another tenant's
+namespace. An engine that enforces salting still schedules every tenant's
+work on shared hardware, so cache-reuse isolation is weaker
+than response-time independence.
+
+\paragraph{Partition affinity consistently.}
+SMG already derives routing namespaces from the salt and other partition
+fields~\cite{smg_partition}, and the vLLM router scopes its prefix index by
+salt; our extension covers additional omitted fields, not salt-aware
+routing itself. Behind both, the contention oracle stayed at or near chance, and a
+salt-first key removed it from the SGLang router with nothing else changed
+(Section~\ref{sec:ablation-results}). The tested AIBrix and Ray Serve
+releases do not key on the salt. A tenant-aware key removes the
+cross-namespace prefix match that targets placement, but load balancing or
+chance can still place two namespaces on one worker, where aggregate load
+remains observable. We have not timed the patched SMG binary.
+
+\paragraph{Control shared execution resources.}
+Even without prefix affinity, the non-affine controls show that tenants
+sharing a replica observe aggregate load. Disjoint worker pools remove the
+shared-replica mechanism if they also isolate hardware and scheduling;
+quotas, admission control, or timing normalization may reduce other
+effects, and fair schedulers bound service imbalance~\cite{fairness}
+without implying response-time independence. We evaluate none of these. Aligning router affinity with
+an existing salt partition need not cost reuse, since the salted engine
+already forgoes cross-tenant KV reuse; stronger execution isolation has
+real utilization costs.
+
+\paragraph{Colluding tenants.}
+The same contention can carry deliberate signals. In one run on the
+SGLang router, a sender that modulated its load delivered a 60-bit message
+without error to a receiver probing the shared prefix (0.96\,bit/s
+excluding calibration), a proof of concept outside our threat model.
+
+\subsection{What the experiments establish}
+The study establishes an API-visible, prefix-selective timing signal
+behind three salt-blind routers with engine salting enabled, its absence
+behind salt-scoped keys, and its removal by a salt-first key in the same
+router, within these boundaries:
+\begin{itemize}
+\item \textbf{Scale and workloads.} The results use two replicas, a
+1.5B-parameter model, and three runs per configuration. Candidates are
+random text or one public prompt set, not live application traffic, and
+four background workers cover one load pattern, not heterogeneous
+production demand or larger clusters.
+\item \textbf{Attribution.} Prefix selectivity does not identify an
+individual tenant when several tenants share the prefix. Fresh-prefix
+controls and AUC differences support a placement-related explanation but do
+not attribute the signal causally to GPU compute alone.
+\item \textbf{Timing instrumentation.} First-event measurement with early
+stream closure depends on the stack cancelling closed requests, and with
+full generations the shift shrinks to a few ms. Cache-hit
+runs keep only summaries.
+\item \textbf{Placement audit.} Recording backends with a fixed service
+time need not reproduce placement under real load: AIBrix spread a new
+prefix across replicas in most identification trials.
+\item \textbf{Repair coverage.} Recording-backend tests establish routing
+behavior for the tested fields. They do not validate all request
+representations, cryptographic namespace integrity, multimodal engine
+semantics, or contention resistance after patching.
+\end{itemize}
+Within these limits, the conclusion is precise: engine cache isolation can
+leave observable sharing in a serving stack whose routing affinity crosses
+tenant namespaces. The results do not support universal claims about
+routers, defenses, production attack rates, or prompt reconstruction.
+
+\paragraph{Ethics and disclosure.}
+All experiments ran on our own hardware and probed no third-party service.
+We reported the salt-blind affinity and the namespace-first repair to the
+AIBrix, Ray Serve, and SGLang maintainers, and the omitted fields to SMG's.
