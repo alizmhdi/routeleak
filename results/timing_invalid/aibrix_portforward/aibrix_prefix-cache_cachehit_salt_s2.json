@@ -1,0 +1,1 @@
+{"top1_accuracy": 0.025, "chance": 0.083, "mean_rank_of_victim": 5.38, "victim_warm_med_ms": 57.4, "other_cold_med_ms": 57.6, "trials": 40, "K": 12, "salt": true, "tag": "aibrix-prefix-cache-salt-s2"}

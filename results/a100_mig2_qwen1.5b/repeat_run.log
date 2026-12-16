@@ -1,0 +1,25 @@
+== 03:48:52 rep1 round_robin
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=round_robin replicas=2 (caches flushed)
+{"tag": "round_robin_salt_n2_rep1", "seed": 1794455332, "use_salt": true, "endpoint": "completions", "auc": 0.328, "pos_hit_rate": 0.0, "colocation_rate": 0.0, "pos_med_ms": 196.39, "neg_med_ms": 195.89, "n_pos": 57, "n_neg": 43}
+== 03:50:26 rep1 cache_aware
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=2 (caches flushed)
+{"tag": "cache_aware_salt_n2_rep1", "seed": 1794455333, "use_salt": true, "endpoint": "completions", "auc": 0.492, "pos_hit_rate": 0.0, "colocation_rate": 1.0, "pos_med_ms": 196.17, "neg_med_ms": 196.04, "n_pos": 44, "n_neg": 56}
+== 03:51:56 rep2 round_robin
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=round_robin replicas=2 (caches flushed)
+{"tag": "round_robin_salt_n2_rep2", "seed": 1794455334, "use_salt": true, "endpoint": "completions", "auc": 0.341, "pos_hit_rate": 0.0, "colocation_rate": 0.0, "pos_med_ms": 197.04, "neg_med_ms": 196.59, "n_pos": 46, "n_neg": 54}
+== 03:53:26 rep2 cache_aware
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=2 (caches flushed)
+{"tag": "cache_aware_salt_n2_rep2", "seed": 1794455335, "use_salt": true, "endpoint": "completions", "auc": 0.496, "pos_hit_rate": 0.0, "colocation_rate": 1.0, "pos_med_ms": 195.87, "neg_med_ms": 195.93, "n_pos": 51, "n_neg": 49}
+== 03:54:58 REPEAT DONE

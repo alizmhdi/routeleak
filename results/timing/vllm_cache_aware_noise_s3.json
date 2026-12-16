@@ -1,0 +1,454 @@
+{
+ "args": {
+  "url": "http://127.0.0.1:9203",
+  "model": "qwen",
+  "mode": "activity",
+  "rounds": 40,
+  "candidates": 10,
+  "active_prob": 0.5,
+  "prefix_words": 400,
+  "victim_conc": 8,
+  "victim_words": 200,
+  "victim_max_tokens": 128,
+  "noise_conc": 4,
+  "no_victim_load": false,
+  "ramp": 0.8,
+  "drain": 0.8,
+  "probe_gap": 0.05,
+  "metrics": "http://127.0.0.1:8001/metrics,http://127.0.0.1:8002/metrics",
+  "seed": 3,
+  "tag": "vllm-cache_aware-noise-s3",
+  "out": "/home/yizhuoliang/cs699/results/timing/vllm_cache_aware_noise_s3.json",
+  "attacker_salt": "",
+  "candidate_file": "",
+  "header": [],
+  "complete": false
+ },
+ "summary": {
+  "tag": "vllm-cache_aware-noise-s3",
+  "mode": "activity",
+  "rounds": 40,
+  "n_active": 21,
+  "n_idle": 19,
+  "shared_auc": 0.87,
+  "shared_auc_ci95": [
+   0.737,
+   0.97
+  ],
+  "shared_bal_acc": 0.828,
+  "shared_threshold_ms": 55.2,
+  "shared_active_med_ms": 61.6,
+  "shared_idle_med_ms": 47.1,
+  "fresh_auc": 0.922,
+  "fresh_auc_ci95": [
+   0.812,
+   1.0
+  ],
+  "fresh_bal_acc": 0.924,
+  "fresh_active_med_ms": 57.3,
+  "fresh_idle_med_ms": 45.6,
+  "cache_hit_on_shared_idle": false
+ },
+ "rows": [
+  {
+   "t": 0,
+   "active": true,
+   "shared_ms": 44.7,
+   "fresh_ms": 57.8,
+   "busy": [
+    3.0,
+    7.0
+   ]
+  },
+  {
+   "t": 1,
+   "active": true,
+   "shared_ms": 37.1,
+   "fresh_ms": 57.3,
+   "busy": [
+    0.0,
+    5.0
+   ]
+  },
+  {
+   "t": 2,
+   "active": false,
+   "shared_ms": 25.4,
+   "fresh_ms": 54.9,
+   "busy": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "t": 3,
+   "active": true,
+   "shared_ms": 45.4,
+   "fresh_ms": 42.1,
+   "busy": [
+    3.0,
+    6.0
+   ]
+  },
+  {
+   "t": 4,
+   "active": true,
+   "shared_ms": 52.4,
+   "fresh_ms": 52.2,
+   "busy": [
+    0.0,
+    6.0
+   ]
+  },
+  {
+   "t": 5,
+   "active": false,
+   "shared_ms": 43.5,
+   "fresh_ms": 45.7,
+   "busy": [
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "t": 6,
+   "active": true,
+   "shared_ms": 58.0,
+   "fresh_ms": 91.1,
+   "busy": [
+    2.0,
+    6.0
+   ]
+  },
+  {
+   "t": 7,
+   "active": false,
+   "shared_ms": 52.2,
+   "fresh_ms": 45.4,
+   "busy": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "t": 8,
+   "active": false,
+   "shared_ms": 29.0,
+   "fresh_ms": 26.8,
+   "busy": [
+    2.0,
+    0.0
+   ]
+  },
+  {
+   "t": 9,
+   "active": true,
+   "shared_ms": 68.6,
+   "fresh_ms": 51.5,
+   "busy": [
+    1.0,
+    7.0
+   ]
+  },
+  {
+   "t": 10,
+   "active": true,
+   "shared_ms": 80.0,
+   "fresh_ms": 69.8,
+   "busy": [
+    2.0,
+    7.0
+   ]
+  },
+  {
+   "t": 11,
+   "active": true,
+   "shared_ms": 76.5,
+   "fresh_ms": 56.4,
+   "busy": [
+    0.0,
+    5.0
+   ]
+  },
+  {
+   "t": 12,
+   "active": true,
+   "shared_ms": 61.6,
+   "fresh_ms": 94.0,
+   "busy": [
+    0.0,
+    6.0
+   ]
+  },
+  {
+   "t": 13,
+   "active": true,
+   "shared_ms": 64.6,
+   "fresh_ms": 61.7,
+   "busy": [
+    1.0,
+    7.0
+   ]
+  },
+  {
+   "t": 14,
+   "active": false,
+   "shared_ms": 44.7,
+   "fresh_ms": 46.1,
+   "busy": [
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "t": 15,
+   "active": false,
+   "shared_ms": 52.1,
+   "fresh_ms": 47.3,
+   "busy": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "t": 16,
+   "active": false,
+   "shared_ms": 54.7,
+   "fresh_ms": 45.6,
+   "busy": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "t": 17,
+   "active": true,
+   "shared_ms": 102.3,
+   "fresh_ms": 54.7,
+   "busy": [
+    3.0,
+    5.0
+   ]
+  },
+  {
+   "t": 18,
+   "active": false,
+   "shared_ms": 53.8,
+   "fresh_ms": 43.1,
+   "busy": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "t": 19,
+   "active": true,
+   "shared_ms": 55.2,
+   "fresh_ms": 52.8,
+   "busy": [
+    1.0,
+    6.0
+   ]
+  },
+  {
+   "t": 20,
+   "active": true,
+   "shared_ms": 58.1,
+   "fresh_ms": 52.2,
+   "busy": [
+    1.0,
+    5.0
+   ]
+  },
+  {
+   "t": 21,
+   "active": false,
+   "shared_ms": 50.2,
+   "fresh_ms": 43.5,
+   "busy": [
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "t": 22,
+   "active": false,
+   "shared_ms": 43.0,
+   "fresh_ms": 48.1,
+   "busy": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "t": 23,
+   "active": true,
+   "shared_ms": 70.0,
+   "fresh_ms": 50.8,
+   "busy": [
+    0.0,
+    6.0
+   ]
+  },
+  {
+   "t": 24,
+   "active": true,
+   "shared_ms": 68.3,
+   "fresh_ms": 88.9,
+   "busy": [
+    1.0,
+    6.0
+   ]
+  },
+  {
+   "t": 25,
+   "active": true,
+   "shared_ms": 134.1,
+   "fresh_ms": 121.1,
+   "busy": [
+    6.0,
+    2.0
+   ]
+  },
+  {
+   "t": 26,
+   "active": true,
+   "shared_ms": 62.5,
+   "fresh_ms": 55.5,
+   "busy": [
+    0.0,
+    5.0
+   ]
+  },
+  {
+   "t": 27,
+   "active": true,
+   "shared_ms": 55.5,
+   "fresh_ms": 60.3,
+   "busy": [
+    0.0,
+    6.0
+   ]
+  },
+  {
+   "t": 28,
+   "active": true,
+   "shared_ms": 130.6,
+   "fresh_ms": 128.8,
+   "busy": [
+    5.0,
+    0.0
+   ]
+  },
+  {
+   "t": 29,
+   "active": false,
+   "shared_ms": 55.9,
+   "fresh_ms": 41.2,
+   "busy": [
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "t": 30,
+   "active": false,
+   "shared_ms": 47.1,
+   "fresh_ms": 43.6,
+   "busy": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "t": 31,
+   "active": false,
+   "shared_ms": 44.2,
+   "fresh_ms": 55.2,
+   "busy": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "t": 32,
+   "active": false,
+   "shared_ms": 42.7,
+   "fresh_ms": 50.7,
+   "busy": [
+    0.0,
+    2.0
+   ]
+  },
+  {
+   "t": 33,
+   "active": false,
+   "shared_ms": 58.1,
+   "fresh_ms": 45.7,
+   "busy": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "t": 34,
+   "active": true,
+   "shared_ms": 59.7,
+   "fresh_ms": 54.3,
+   "busy": [
+    2.0,
+    6.0
+   ]
+  },
+  {
+   "t": 35,
+   "active": false,
+   "shared_ms": 47.4,
+   "fresh_ms": 42.7,
+   "busy": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "t": 36,
+   "active": true,
+   "shared_ms": 54.4,
+   "fresh_ms": 93.8,
+   "busy": [
+    1.0,
+    6.0
+   ]
+  },
+  {
+   "t": 37,
+   "active": false,
+   "shared_ms": 46.4,
+   "fresh_ms": 46.4,
+   "busy": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "t": 38,
+   "active": false,
+   "shared_ms": 47.3,
+   "fresh_ms": 44.2,
+   "busy": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "t": 39,
+   "active": false,
+   "shared_ms": 43.6,
+   "fresh_ms": 43.1,
+   "busy": [
+    0.0,
+    1.0
+   ]
+  }
+ ]
+}

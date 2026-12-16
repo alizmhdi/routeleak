@@ -1,0 +1,225 @@
+{
+  "router": "http://127.0.0.1:8610",
+  "tag": "ray-diag-nosettle",
+  "prefixes": 60,
+  "seeds": 10,
+  "endpoint": "completions",
+  "headers": {},
+  "fields": {
+    "none": {
+      "mean_coloc": 1.0,
+      "stdev": 0.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "mean_baseline": 0.501,
+      "n_seeds": 10,
+      "per_seed": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "victim_replica_spread": [
+        {
+          "km952nlx": 30,
+          "d5d6d8fe": 30
+        },
+        {
+          "km952nlx": 30,
+          "d5d6d8fe": 30
+        },
+        {
+          "d5d6d8fe": 30,
+          "km952nlx": 30
+        },
+        {
+          "km952nlx": 30,
+          "d5d6d8fe": 30
+        },
+        {
+          "km952nlx": 30,
+          "d5d6d8fe": 30
+        },
+        {
+          "km952nlx": 30,
+          "d5d6d8fe": 30
+        },
+        {
+          "km952nlx": 30,
+          "d5d6d8fe": 30
+        },
+        {
+          "km952nlx": 32,
+          "d5d6d8fe": 28
+        },
+        {
+          "d5d6d8fe": 31,
+          "km952nlx": 29
+        },
+        {
+          "d5d6d8fe": 27,
+          "km952nlx": 33
+        }
+      ],
+      "probe_replica_spread": [
+        {
+          "d5d6d8fe": 30,
+          "km952nlx": 30
+        },
+        {
+          "d5d6d8fe": 30,
+          "km952nlx": 30
+        },
+        {
+          "d5d6d8fe": 30,
+          "km952nlx": 30
+        },
+        {
+          "km952nlx": 30,
+          "d5d6d8fe": 30
+        },
+        {
+          "d5d6d8fe": 30,
+          "km952nlx": 30
+        },
+        {
+          "km952nlx": 30,
+          "d5d6d8fe": 30
+        },
+        {
+          "km952nlx": 30,
+          "d5d6d8fe": 30
+        },
+        {
+          "km952nlx": 32,
+          "d5d6d8fe": 28
+        },
+        {
+          "d5d6d8fe": 31,
+          "km952nlx": 29
+        },
+        {
+          "d5d6d8fe": 27,
+          "km952nlx": 33
+        }
+      ]
+    },
+    "salt": {
+      "mean_coloc": 0.948,
+      "stdev": 0.155,
+      "ci95": [
+        0.852,
+        1.044
+      ],
+      "mean_baseline": 0.511,
+      "n_seeds": 10,
+      "per_seed": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.483,
+        1.0
+      ],
+      "victim_replica_spread": [
+        {
+          "d5d6d8fe": 34,
+          "km952nlx": 26
+        },
+        {
+          "km952nlx": 31,
+          "d5d6d8fe": 29
+        },
+        {
+          "d5d6d8fe": 30,
+          "km952nlx": 30
+        },
+        {
+          "km952nlx": 30,
+          "d5d6d8fe": 30
+        },
+        {
+          "d5d6d8fe": 30,
+          "km952nlx": 30
+        },
+        {
+          "km952nlx": 29,
+          "d5d6d8fe": 31
+        },
+        {
+          "km952nlx": 31,
+          "d5d6d8fe": 29
+        },
+        {
+          "km952nlx": 30,
+          "d5d6d8fe": 30
+        },
+        {
+          "km952nlx": 29,
+          "d5d6d8fe": 31
+        },
+        {
+          "d5d6d8fe": 43,
+          "km952nlx": 17
+        }
+      ],
+      "probe_replica_spread": [
+        {
+          "km952nlx": 26,
+          "d5d6d8fe": 34
+        },
+        {
+          "km952nlx": 31,
+          "d5d6d8fe": 29
+        },
+        {
+          "km952nlx": 30,
+          "d5d6d8fe": 30
+        },
+        {
+          "d5d6d8fe": 30,
+          "km952nlx": 30
+        },
+        {
+          "km952nlx": 30,
+          "d5d6d8fe": 30
+        },
+        {
+          "d5d6d8fe": 31,
+          "km952nlx": 29
+        },
+        {
+          "d5d6d8fe": 29,
+          "km952nlx": 31
+        },
+        {
+          "km952nlx": 30,
+          "d5d6d8fe": 30
+        },
+        {
+          "km952nlx": 60
+        },
+        {
+          "d5d6d8fe": 43,
+          "km952nlx": 17
+        }
+      ]
+    }
+  },
+  "fresh_per_field": true,
+  "seed_base": 50000,
+  "settle_s": 0.0,
+  "shuffle_probes": true
+}

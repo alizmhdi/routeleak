@@ -1,0 +1,8 @@
+== 09:05:18 black-box oracle (anchors via router): 3 seeds x 100 trials
+{"event": "anchors_ready", "route_anchors": true, "anchor_rep": [0, 1]}
+{"tag": "replica_id_routed_n2_s11", "mode": "replica_id", "seed": 11, "n_replicas": 2, "trials": 100, "labeled": 100, "accuracy": 1.0, "chance": 0.5, "zero_cache_hits": true}
+{"event": "anchors_ready", "route_anchors": true, "anchor_rep": [0, 1]}
+{"tag": "replica_id_routed_n2_s12", "mode": "replica_id", "seed": 12, "n_replicas": 2, "trials": 100, "labeled": 100, "accuracy": 1.0, "chance": 0.5, "zero_cache_hits": true}
+{"event": "anchors_ready", "route_anchors": true, "anchor_rep": [0, 1]}
+{"tag": "replica_id_routed_n2_s13", "mode": "replica_id", "seed": 13, "n_replicas": 2, "trials": 100, "labeled": 100, "accuracy": 1.0, "chance": 0.5, "zero_cache_hits": true}
+== 09:11:34 DONE

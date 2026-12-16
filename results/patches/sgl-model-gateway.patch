@@ -1,0 +1,332 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 12b06d9..6498b10 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -205,3 +205,6 @@ codegen-units = 1
+ [profile.dev-opt]
+ inherits = "dev"
+ opt-level = 1
++
++[patch.crates-io]
++openai-protocol = { path = "vendor/openai-protocol" }
+diff --git a/benches/request_processing.rs b/benches/request_processing.rs
+index 33d114f..1a782b2 100644
+--- a/benches/request_processing.rs
++++ b/benches/request_processing.rs
+@@ -62,6 +62,7 @@ fn default_generate_request() -> GenerateRequest {
+         conversation_id: None,
+         priority: None,
+         extra_key: None,
++        cache_salt: None,
+         no_logs: false,
+         custom_labels: None,
+         return_bytes: false,
+diff --git a/src/routers/grpc/regular/responses/common.rs b/src/routers/grpc/regular/responses/common.rs
+index 7dee8ef..e560f60 100644
+--- a/src/routers/grpc/regular/responses/common.rs
++++ b/src/routers/grpc/regular/responses/common.rs
+@@ -466,5 +466,7 @@ pub(super) fn build_next_request(
+         top_k: current_request.top_k,
+         min_p: current_request.min_p,
+         repetition_penalty: current_request.repetition_penalty,
++        extra_key: current_request.extra_key.clone(),
++        cache_salt: current_request.cache_salt.clone(),
+     }
+ }
+diff --git a/src/routers/grpc/regular/responses/conversions.rs b/src/routers/grpc/regular/responses/conversions.rs
+index 370b480..82a81e6 100644
+--- a/src/routers/grpc/regular/responses/conversions.rs
++++ b/src/routers/grpc/regular/responses/conversions.rs
+@@ -193,6 +193,8 @@ pub(crate) fn responses_to_chat(req: &ResponsesRequest) -> Result<ChatCompletion
+         tools,
+         tool_choice: req.tool_choice.clone(),
+         response_format: map_text_to_response_format(&req.text),
++        extra_key: req.extra_key.clone(),
++        cache_salt: req.cache_salt.clone(),
+         ..Default::default()
+     })
+ }
+diff --git a/src/routers/http/cache_namespace.rs b/src/routers/http/cache_namespace.rs
+new file mode 100644
+index 0000000..52bcb71
+--- /dev/null
++++ b/src/routers/http/cache_namespace.rs
+@@ -0,0 +1,183 @@
++//! Scopes cache-aware routing keys to the engine's prefix-cache namespace.
++//!
++//! The engine keys its radix cache on `(extra_key, cache_salt, tokens)`. If the
++//! router's prefix tree keys on text alone, it co-locates requests that the
++//! engine deliberately keeps apart, so placement leaks what the engine hides.
++
++use std::borrow::Cow;
++
++use serde_json::Value;
++
++use crate::protocols::{
++    chat::ChatCompletionRequest, classify::ClassifyRequest, completion::CompletionRequest,
++    embedding::EmbeddingRequest, generate::GenerateRequest, rerank::RerankRequest,
++    responses::ResponsesRequest,
++};
++
++pub trait CacheNamespace {
++    fn extra_key(&self) -> Option<Cow<'_, str>> {
++        None
++    }
++
++    fn cache_salt(&self) -> Option<Cow<'_, str>> {
++        None
++    }
++}
++
++fn borrowed(s: &Option<String>) -> Option<Cow<'_, str>> {
++    s.as_deref().map(Cow::Borrowed)
++}
++
++// Batched completions may carry a list of keys; the whole batch goes to one
++// worker, so the list as a whole is its namespace.
++fn from_value(v: Option<&Value>) -> Option<Cow<'_, str>> {
++    match v? {
++        Value::Null => None,
++        Value::String(s) => Some(Cow::Borrowed(s)),
++        other => Some(Cow::Owned(other.to_string())),
++    }
++}
++
++impl CacheNamespace for CompletionRequest {
++    fn extra_key(&self) -> Option<Cow<'_, str>> {
++        from_value(self.other.get("extra_key"))
++    }
++
++    fn cache_salt(&self) -> Option<Cow<'_, str>> {
++        from_value(self.other.get("cache_salt"))
++    }
++}
++
++impl CacheNamespace for ChatCompletionRequest {
++    fn extra_key(&self) -> Option<Cow<'_, str>> {
++        borrowed(&self.extra_key)
++    }
++
++    fn cache_salt(&self) -> Option<Cow<'_, str>> {
++        borrowed(&self.cache_salt)
++    }
++}
++
++impl CacheNamespace for GenerateRequest {
++    fn extra_key(&self) -> Option<Cow<'_, str>> {
++        borrowed(&self.extra_key)
++    }
++
++    fn cache_salt(&self) -> Option<Cow<'_, str>> {
++        borrowed(&self.cache_salt)
++    }
++}
++
++impl CacheNamespace for ResponsesRequest {
++    fn extra_key(&self) -> Option<Cow<'_, str>> {
++        borrowed(&self.extra_key)
++    }
++
++    fn cache_salt(&self) -> Option<Cow<'_, str>> {
++        borrowed(&self.cache_salt)
++    }
++}
++
++impl CacheNamespace for EmbeddingRequest {}
++impl CacheNamespace for ClassifyRequest {}
++impl CacheNamespace for RerankRequest {}
++
++/// Prefixes `text` with a digest of the request's cache namespace.
++///
++/// Unnamespaced requests keep their text unchanged, so shared (unsalted)
++/// prefixes still get cache affinity. Namespaced requests only match other
++/// requests in the same namespace. The digest keeps raw salts out of the tree
++/// and out of mesh sync traffic. Empty strings count as unset, as in the engine.
++pub fn scope_routing_text<R: CacheNamespace + ?Sized>(req: &R, text: String) -> String {
++    let extra_key = req.extra_key().filter(|s| !s.is_empty());
++    let cache_salt = req.cache_salt().filter(|s| !s.is_empty());
++    if extra_key.is_none() && cache_salt.is_none() {
++        return text;
++    }
++
++    let mut hasher = blake3::Hasher::new();
++    for part in [extra_key, cache_salt] {
++        match part {
++            Some(s) => {
++                hasher.update(&[1]);
++                hasher.update(&(s.len() as u64).to_le_bytes());
++                hasher.update(s.as_bytes());
++            }
++            None => {
++                hasher.update(&[0]);
++            }
++        }
++    }
++    format!("\u{0}{}\u{0}{}", hasher.finalize().to_hex(), text)
++}
++
++#[cfg(test)]
++mod tests {
++    use serde_json::json;
++
++    use super::*;
++
++    fn completion(extra: Value) -> CompletionRequest {
++        let mut body = json!({"model": "m", "prompt": "shared system prompt"});
++        body.as_object_mut()
++            .unwrap()
++            .extend(extra.as_object().unwrap().clone());
++        serde_json::from_value(body).unwrap()
++    }
++
++    fn key(extra: Value) -> String {
++        let req = completion(extra);
++        scope_routing_text(&req, "shared system prompt".to_string())
++    }
++
++    #[test]
++    fn unnamespaced_text_is_unchanged() {
++        assert_eq!(key(json!({})), "shared system prompt");
++        assert_eq!(key(json!({"cache_salt": ""})), "shared system prompt");
++        assert_eq!(key(json!({"cache_salt": null})), "shared system prompt");
++    }
++
++    #[test]
++    fn same_salt_same_key() {
++        assert_eq!(
++            key(json!({"cache_salt": "tenant_a"})),
++            key(json!({"cache_salt": "tenant_a"}))
++        );
++    }
++
++    #[test]
++    fn distinct_namespaces_get_distinct_keys() {
++        let keys = [
++            key(json!({})),
++            key(json!({"cache_salt": "tenant_a"})),
++            key(json!({"cache_salt": "tenant_b"})),
++            key(json!({"extra_key": "tenant_a"})),
++            key(json!({"extra_key": "tenant_a", "cache_salt": "tenant_a"})),
++        ];
++        for i in 0..keys.len() {
++            for j in (i + 1)..keys.len() {
++                assert_ne!(keys[i], keys[j], "namespaces {} and {} collide", i, j);
++            }
++        }
++    }
++
++    #[test]
++    fn salt_does_not_leak_into_key() {
++        assert!(!key(json!({"cache_salt": "tenant_secret"})).contains("tenant_secret"));
++    }
++
++    #[test]
++    fn chat_salt_survives_deserialization() {
++        let req: ChatCompletionRequest = serde_json::from_value(json!({
++            "model": "m",
++            "messages": [{"role": "user", "content": "hi"}],
++            "cache_salt": "tenant_a",
++        }))
++        .unwrap();
++        assert_eq!(req.cache_salt.as_deref(), Some("tenant_a"));
++        assert_eq!(
++            serde_json::to_value(&req).unwrap()["cache_salt"],
++            json!("tenant_a")
++        );
++    }
++}
+diff --git a/src/routers/http/mod.rs b/src/routers/http/mod.rs
+index 3f31b6f..67ea5a2 100644
+--- a/src/routers/http/mod.rs
++++ b/src/routers/http/mod.rs
+@@ -1,5 +1,6 @@
+ //! HTTP router implementations
+ 
++pub mod cache_namespace;
+ pub mod pd_router;
+ pub mod pd_types;
+ pub mod router;
+diff --git a/src/routers/http/pd_router.rs b/src/routers/http/pd_router.rs
+index ba5dd05..fe39d0e 100644
+--- a/src/routers/http/pd_router.rs
++++ b/src/routers/http/pd_router.rs
+@@ -41,6 +41,7 @@ use crate::{
+         error,
+         grpc::utils::{error_type_from_status, route_to_endpoint},
+         header_utils,
++        http::cache_namespace::scope_routing_text,
+         streaming_utils::BreakerTrackedStream,
+         RouterTrait,
+     },
+@@ -1569,7 +1570,9 @@ impl RouterTrait for PDRouter {
+         let return_logprob = body.return_logprob.unwrap_or(false);
+ 
+         let request_text = if self.policies_need_request_text() {
+-            body.text.as_deref().map(|s| s.to_string())
++            body.text
++                .as_deref()
++                .map(|s| scope_routing_text(body, s.to_string()))
+         } else {
+             None
+         };
+@@ -1599,7 +1602,7 @@ impl RouterTrait for PDRouter {
+         let return_logprob = body.logprobs;
+ 
+         let request_text = if self.policies_need_request_text() {
+-            Self::build_chat_request_text(body)
++            Self::build_chat_request_text(body).map(|t| scope_routing_text(body, t))
+         } else {
+             None
+         };
+@@ -1634,6 +1637,7 @@ impl RouterTrait for PDRouter {
+                 StringOrArray::String(s) => Some(s.clone()),
+                 StringOrArray::Array(v) => v.first().map(|s| s.to_string()),
+             }
++            .map(|t| scope_routing_text(body, t))
+         } else {
+             None
+         };
+diff --git a/src/routers/http/router.rs b/src/routers/http/router.rs
+index 029c9d1..c83f007 100644
+--- a/src/routers/http/router.rs
++++ b/src/routers/http/router.rs
+@@ -38,6 +38,7 @@ use crate::{
+         error::{self, extract_error_code_from_response},
+         grpc::utils::{error_type_from_status, route_to_endpoint},
+         header_utils,
++        http::cache_namespace::{scope_routing_text, CacheNamespace},
+         streaming_utils::BreakerTrackedStream,
+         RouterTrait,
+     },
+@@ -191,7 +192,9 @@ impl Router {
+         Some(available[idx].clone())
+     }
+ 
+-    pub async fn route_typed_request<T: GenerationRequest + serde::Serialize + Clone>(
++    pub async fn route_typed_request<
++        T: GenerationRequest + CacheNamespace + serde::Serialize + Clone,
++    >(
+         &self,
+         headers: Option<&HeaderMap>,
+         typed_req: &T,
+@@ -200,7 +203,7 @@ impl Router {
+     ) -> Response {
+         let start = Instant::now();
+         let is_stream = typed_req.is_stream();
+-        let text = typed_req.extract_text_for_routing();
++        let text = scope_routing_text(typed_req, typed_req.extract_text_for_routing());
+         let model = model_id.unwrap_or(UNKNOWN_MODEL_ID);
+         let endpoint = route_to_endpoint(route);
+ 
+diff --git a/tests/routing/test_openai_routing.rs b/tests/routing/test_openai_routing.rs
+index 5614f8c..971fab9 100644
+--- a/tests/routing/test_openai_routing.rs
++++ b/tests/routing/test_openai_routing.rs
+@@ -628,6 +628,7 @@ async fn test_unsupported_endpoints() {
+         conversation_id: None,
+         priority: None,
+         extra_key: None,
++        cache_salt: None,
+         no_logs: false,
+         custom_labels: None,
+         return_bytes: false,

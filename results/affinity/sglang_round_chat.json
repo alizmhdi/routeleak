@@ -1,0 +1,258 @@
+{
+  "router": "http://127.0.0.1:9203",
+  "tag": "sglang-round_robin-chat",
+  "prefixes": 60,
+  "seeds": 5,
+  "endpoint": "chat",
+  "headers": {},
+  "fields": {
+    "none": {
+      "mean_coloc": 0.52,
+      "stdev": 0.045,
+      "ci95": [
+        0.48,
+        0.56
+      ],
+      "mean_baseline": 0.5,
+      "n_seeds": 5,
+      "per_seed": [
+        0.5,
+        0.533,
+        0.467,
+        0.5,
+        0.6
+      ],
+      "victim_replica_spread": [
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        }
+      ],
+      "probe_replica_spread": [
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        }
+      ]
+    },
+    "salt": {
+      "mean_coloc": 0.473,
+      "stdev": 0.083,
+      "ci95": [
+        0.401,
+        0.546
+      ],
+      "mean_baseline": 0.5,
+      "n_seeds": 5,
+      "per_seed": [
+        0.333,
+        0.5,
+        0.533,
+        0.567,
+        0.433
+      ],
+      "victim_replica_spread": [
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        }
+      ],
+      "probe_replica_spread": [
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        }
+      ]
+    },
+    "image": {
+      "mean_coloc": 0.553,
+      "stdev": 0.062,
+      "ci95": [
+        0.499,
+        0.607
+      ],
+      "mean_baseline": 0.5,
+      "n_seeds": 5,
+      "per_seed": [
+        0.633,
+        0.567,
+        0.5,
+        0.6,
+        0.467
+      ],
+      "victim_replica_spread": [
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        }
+      ],
+      "probe_replica_spread": [
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        }
+      ]
+    },
+    "chat_template_kwargs": {
+      "mean_coloc": 0.54,
+      "stdev": 0.039,
+      "ci95": [
+        0.506,
+        0.574
+      ],
+      "mean_baseline": 0.5,
+      "n_seeds": 5,
+      "per_seed": [
+        0.467,
+        0.567,
+        0.567,
+        0.533,
+        0.567
+      ],
+      "victim_replica_spread": [
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        }
+      ],
+      "probe_replica_spread": [
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        },
+        {
+          "pod1": 30,
+          "pod2": 30
+        }
+      ]
+    }
+  },
+  "fresh_per_field": true,
+  "seed_base": 20000,
+  "settle_s": 0.0,
+  "shuffle_probes": true
+}

@@ -1,0 +1,15 @@
+== 10:42:03 policy=round_robin
+OK round_robin: policy: RoundRobin
+-- dist:
+  spread over 9 distinct prefixes: {2: 3, 1: 3, 0: 3}
+-- co-location:
+{"tag": "vllm_router_round_robin_salt_n3", "seed": 7, "use_salt": true, "endpoint": "completions", "auc": 0.476, "pos_hit_rate": 0.0, "colocation_rate": 0.0, "pos_med_ms": 318.72, "neg_med_ms": 315.58, "n_pos": 24, "n_neg": 36}
+== 10:43:37 policy=cache_aware
+ 222716router_vllm.sh: line 13: 222716 Killed                  nohup $VR --host 127.0.0.1 --port 30010 --worker-urls $WORKERS --policy "$1" --prometheus-port $PROM > logs/vllm_router_$1.log 2>&1
+OK cache_aware: policy: CacheAware
+-- dist:
+  spread over 9 distinct prefixes: {1: 9}
+-- co-location:
+{"tag": "vllm_router_cache_aware_salt_n3", "seed": 7, "use_salt": true, "endpoint": "completions", "auc": 0.836, "pos_hit_rate": 0.0, "colocation_rate": 1.0, "pos_med_ms": 331.3, "neg_med_ms": 335.91, "n_pos": 24, "n_neg": 36}
+ 223211router_vllm.sh: line 13: 223211 Killed                  nohup $VR --host 127.0.0.1 --port 30010 --worker-urls $WORKERS --policy "$1" --prometheus-port $PROM > logs/vllm_router_$1.log 2>&1
+== 10:45:15 DONE

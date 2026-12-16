@@ -1,0 +1,11 @@
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=round_robin replicas=2 (caches flushed)
+== 03:58:53 direct_v1_a2_salt_n2
+{"tag": "direct_v1_a2_salt_n2", "seed": 1794455927, "use_salt": true, "endpoint": "completions", "auc": 0.4, "pos_hit_rate": 0.0, "colocation_rate": 0.0, "pos_med_ms": 196.28, "neg_med_ms": 195.8, "n_pos": 55, "n_neg": 45}
+== 04:00:18 direct_v2_a1_salt_n2
+{"tag": "direct_v2_a1_salt_n2", "seed": 1794455928, "use_salt": true, "endpoint": "completions", "auc": 0.335, "pos_hit_rate": 0.0, "colocation_rate": 0.0, "pos_med_ms": 196.18, "neg_med_ms": 195.76, "n_pos": 48, "n_neg": 52}
+== 04:01:40 router_round_robin_salt_n2
+{"tag": "router_round_robin_salt_n2", "seed": 1794455929, "use_salt": true, "endpoint": "completions", "auc": 0.405, "pos_hit_rate": 0.0, "colocation_rate": 0.0, "pos_med_ms": 197.01, "neg_med_ms": 196.7, "n_pos": 46, "n_neg": 54}
+== 04:03:03 DIRECT DONE

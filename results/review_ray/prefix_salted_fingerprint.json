@@ -1,0 +1,1 @@
+{"top1_accuracy": 0.25, "chance": 0.083, "mean_rank_of_victim": 3.38, "victim_warm_med_ms": 63.4, "other_cold_med_ms": 64.4, "trials": 40, "K": 12, "salt": true, "tag": "rayserve-2.52-prefix-salted"}

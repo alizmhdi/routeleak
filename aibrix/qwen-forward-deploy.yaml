@@ -1,0 +1,103 @@
+# AIBrix timing runs: model "qwen" = two pods, each forwarding (aibrix/tcp_forward.py) to
+# one real vLLM engine on the kind host (172.18.0.1:8001 / :8002, one L40S each).
+# ConfigMap first:
+#   kubectl create configmap qwen-forward-src --from-file=tcp_forward.py=aibrix/tcp_forward.py -n default
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qwen-a
+  namespace: default
+  labels:
+    model.aibrix.ai/name: qwen
+    model.aibrix.ai/port: "8000"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: qwen-a
+  template:
+    metadata:
+      labels:
+        app: qwen-a
+        model.aibrix.ai/name: qwen
+        model.aibrix.ai/port: "8000"
+    spec:
+      containers:
+        - name: forward
+          image: python:3.12-slim
+          command: ["python", "/src/tcp_forward.py"]
+          env:
+            - name: TARGET
+              value: "172.18.0.1:8001"
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 2
+            periodSeconds: 3
+          volumeMounts:
+            - name: src
+              mountPath: /src
+      volumes:
+        - name: src
+          configMap:
+            name: qwen-forward-src
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qwen-b
+  namespace: default
+  labels:
+    model.aibrix.ai/name: qwen
+    model.aibrix.ai/port: "8000"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: qwen-b
+  template:
+    metadata:
+      labels:
+        app: qwen-b
+        model.aibrix.ai/name: qwen
+        model.aibrix.ai/port: "8000"
+    spec:
+      containers:
+        - name: forward
+          image: python:3.12-slim
+          command: ["python", "/src/tcp_forward.py"]
+          env:
+            - name: TARGET
+              value: "172.18.0.1:8002"
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 2
+            periodSeconds: 3
+          volumeMounts:
+            - name: src
+              mountPath: /src
+      volumes:
+        - name: src
+          configMap:
+            name: qwen-forward-src
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qwen
+  namespace: default
+  labels:
+    model.aibrix.ai/name: qwen
+spec:
+  selector:
+    model.aibrix.ai/name: qwen
+  ports:
+    - port: 8000
+      targetPort: 8000

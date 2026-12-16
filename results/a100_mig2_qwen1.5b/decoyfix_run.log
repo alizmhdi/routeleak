@@ -1,0 +1,19 @@
+== 04:04:20 round_robin rep1
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=round_robin replicas=2 (caches flushed)
+{"tag": "round_robin_salt_n2_decoyfix_rep1", "seed": 1794456260, "use_salt": true, "endpoint": "completions", "auc": 0.487, "pos_hit_rate": 0.0, "colocation_rate": 0.0, "pos_med_ms": 196.42, "neg_med_ms": 196.37, "n_pos": 52, "n_neg": 48}
+== 04:05:53 round_robin rep2
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=round_robin replicas=2 (caches flushed)
+{"tag": "round_robin_salt_n2_decoyfix_rep2", "seed": 1794456261, "use_salt": true, "endpoint": "completions", "auc": 0.456, "pos_hit_rate": 0.0, "colocation_rate": 0.0, "pos_med_ms": 196.59, "neg_med_ms": 196.43, "n_pos": 58, "n_neg": 42}
+== 04:07:28 cache_aware rep1
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=2 (caches flushed)
+{"tag": "cache_aware_salt_n2_decoyfix_rep1", "seed": 1794456262, "use_salt": true, "endpoint": "completions", "auc": 0.649, "pos_hit_rate": 0.0, "colocation_rate": 1.0, "pos_med_ms": 196.07, "neg_med_ms": 196.41, "n_pos": 60, "n_neg": 40}
+== 04:09:04 DECOY DONE

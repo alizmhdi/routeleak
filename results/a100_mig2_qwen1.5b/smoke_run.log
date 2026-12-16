@@ -1,0 +1,41 @@
+== 2026-11-12 02:42:48 UTC  MIG up
+GPUS=MIG-907bfb93-2d8d-5c38-9d7b-19777c7820b0 MIG-d17ecf0d-7a33-5bb7-8aad-e86d01d494b1
+GPU 0: NVIDIA A100-PCIE-40GB (UUID: GPU-7f88e09e-4862-8201-7fcf-efbc3f8606e7)
+  MIG 3g.20gb     Device  0: (UUID: MIG-907bfb93-2d8d-5c38-9d7b-19777c7820b0)
+  MIG 3g.20gb     Device  1: (UUID: MIG-d17ecf0d-7a33-5bb7-8aad-e86d01d494b1)
+== 02:43:01 launch
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=2 (caches flushed)
+== 02:44:38 rq2 salt
+{"tag": "smoke_salt_n2", "seed": 101, "use_salt": true, "endpoint": "completions", "auc": 0.8, "pos_hit_rate": 0.0, "colocation_rate": 1.0, "pos_med_ms": 194.23, "neg_med_ms": 196.09, "n_pos": 5, "n_neg": 5}
+== 02:44:47 rq2 nosalt
+{"tag": "smoke_nosalt_n2", "seed": 102, "use_salt": false, "endpoint": "completions", "auc": 1.0, "pos_hit_rate": 1.0, "colocation_rate": 0.0, "pos_med_ms": 25.04, "neg_med_ms": 196.47, "n_pos": 4, "n_neg": 6}
+== 02:44:55 router image toolchain check (for build_router.sh)
+
+==========
+== CUDA ==
+==========
+
+CUDA Version 12.9.2
+
+Container image Copyright (c) 2016-2023, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+
+This container image and its contents are governed by the NVIDIA Deep Learning Container License.
+By pulling and using the container, you accept the terms and conditions of this license:
+https://developer.nvidia.com/ngc/nvidia-deep-learning-container-license
+
+A copy of this license is made available in this container at /NGC-DL-CONTAINER-LICENSE for your convenience.
+
+WARNING: The NVIDIA Driver was not detected.  GPU functionality will not be available.
+   Use the NVIDIA Container Toolkit to start this container with GPU support; see
+   https://docs.nvidia.com/datacenter/cloud-native/ .
+
+/root/.cargo/bin/cargo
+/root/.cargo/bin/rustc
+/root/.cargo/bin/rustup
+/usr/bin/protoc
+cargo 1.98.1 (797e8a9bc 2026-08-05)
+RUSTUP_HOME= CARGO_HOME=
+== 02:44:55 SMOKE DONE (replicas left running)

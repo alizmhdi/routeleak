@@ -1,0 +1,23 @@
+{
+  "router": "ray-serve-2.52-recording-engine",
+  "url": "http://127.0.0.1:8610",
+  "time": "2026-11-23T10:05:32",
+  "endpoints": {
+    "chat": {
+      "path": "/v1/chat/completions",
+      "http_status": 200,
+      "reached_backend": true,
+      "salt_sent": "salt-check-chat-fe2a0fc6",
+      "salt_received": "salt-check-chat-fe2a0fc6",
+      "salt_preserved": true
+    },
+    "completions": {
+      "path": "/v1/completions",
+      "http_status": 200,
+      "reached_backend": true,
+      "salt_sent": "salt-check-completions-5a259961",
+      "salt_received": "salt-check-completions-5a259961",
+      "salt_preserved": true
+    }
+  }
+}

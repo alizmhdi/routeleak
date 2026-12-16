@@ -1,0 +1,1 @@
+{"top1_accuracy": 0.15, "chance": 0.083, "mean_rank_of_victim": 3.77, "victim_warm_med_ms": 63.7, "other_cold_med_ms": 64.3, "trials": 40, "K": 12, "salt": true, "tag": "ray-prefix-salt-s1"}

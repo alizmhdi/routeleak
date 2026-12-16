@@ -1,0 +1,166 @@
+{
+  "router": "http://127.0.0.1:8610",
+  "tag": "ray-prefix-chat",
+  "prefixes": 60,
+  "seeds": 5,
+  "endpoint": "chat",
+  "headers": {},
+  "fields": {
+    "none": {
+      "mean_coloc": 0.9,
+      "stdev": 0.2,
+      "ci95": [
+        0.725,
+        1.075
+      ],
+      "mean_baseline": 0.525,
+      "n_seeds": 5,
+      "per_seed": [
+        0.5,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "victim_replica_spread": [
+        {
+          "3vevoa0w": 30,
+          "4gn1tft3": 30
+        },
+        {
+          "4gn1tft3": 45,
+          "3vevoa0w": 15
+        },
+        {
+          "4gn1tft3": 30,
+          "3vevoa0w": 30
+        },
+        {
+          "3vevoa0w": 29,
+          "4gn1tft3": 31
+        },
+        {
+          "3vevoa0w": 31,
+          "4gn1tft3": 29
+        }
+      ]
+    },
+    "salt": {
+      "mean_coloc": 0.93,
+      "stdev": 0.14,
+      "ci95": [
+        0.807,
+        1.053
+      ],
+      "mean_baseline": 0.525,
+      "n_seeds": 5,
+      "per_seed": [
+        0.65,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "victim_replica_spread": [
+        {
+          "3vevoa0w": 39,
+          "4gn1tft3": 21
+        },
+        {
+          "4gn1tft3": 42,
+          "3vevoa0w": 18
+        },
+        {
+          "4gn1tft3": 30,
+          "3vevoa0w": 30
+        },
+        {
+          "3vevoa0w": 29,
+          "4gn1tft3": 31
+        },
+        {
+          "3vevoa0w": 31,
+          "4gn1tft3": 29
+        }
+      ]
+    },
+    "image": {
+      "mean_coloc": 0.92,
+      "stdev": 0.128,
+      "ci95": [
+        0.808,
+        1.032
+      ],
+      "mean_baseline": 0.526,
+      "n_seeds": 5,
+      "per_seed": [
+        0.667,
+        1.0,
+        0.95,
+        0.983,
+        1.0
+      ],
+      "victim_replica_spread": [
+        {
+          "3vevoa0w": 40,
+          "4gn1tft3": 20
+        },
+        {
+          "4gn1tft3": 41,
+          "3vevoa0w": 19
+        },
+        {
+          "4gn1tft3": 33,
+          "3vevoa0w": 27
+        },
+        {
+          "3vevoa0w": 28,
+          "4gn1tft3": 32
+        },
+        {
+          "3vevoa0w": 31,
+          "4gn1tft3": 29
+        }
+      ]
+    },
+    "chat_template_kwargs": {
+      "mean_coloc": 0.933,
+      "stdev": 0.102,
+      "ci95": [
+        0.844,
+        1.022
+      ],
+      "mean_baseline": 0.535,
+      "n_seeds": 5,
+      "per_seed": [
+        0.733,
+        1.0,
+        0.95,
+        0.983,
+        1.0
+      ],
+      "victim_replica_spread": [
+        {
+          "3vevoa0w": 44,
+          "4gn1tft3": 16
+        },
+        {
+          "4gn1tft3": 40,
+          "3vevoa0w": 20
+        },
+        {
+          "4gn1tft3": 33,
+          "3vevoa0w": 27
+        },
+        {
+          "3vevoa0w": 28,
+          "4gn1tft3": 32
+        },
+        {
+          "3vevoa0w": 31,
+          "4gn1tft3": 29
+        }
+      ]
+    }
+  }
+}

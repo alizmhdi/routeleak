@@ -1,0 +1,15 @@
+12:06:02 sglang cache_aware seed 1 done
+12:13:57 sglang cache_aware seed 2 done
+12:21:56 sglang cache_aware seed 3 done
+12:25:27 sglang round_robin seed 1 done
+12:28:58 sglang round_robin seed 2 done
+12:32:35 sglang round_robin seed 3 done
+12:32:35 sglang battery done
+12:44:18 vllm cache_aware seed 1 done
+12:55:52 vllm cache_aware seed 2 done
+13:07:33 vllm cache_aware seed 3 done
+13:11:06 vllm round_robin seed 1 done
+13:14:37 vllm round_robin seed 2 done
+13:18:14 vllm round_robin seed 3 done
+13:18:14 vllm battery done
+13:18:14 BATTERY_DONE sglang vllm

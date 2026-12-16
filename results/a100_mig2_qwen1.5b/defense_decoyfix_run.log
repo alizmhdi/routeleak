@@ -1,0 +1,25 @@
+== 04:18:28 saltaware rep1
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=2 (caches flushed)
+{"tag": "saltaware_salt_completions_n2_decoyfix_rep1", "seed": 1794457108, "use_salt": true, "endpoint": "completions", "auc": 0.503, "pos_hit_rate": 0.0, "colocation_rate": 0.578, "pos_med_ms": 196.2, "neg_med_ms": 196.56, "n_pos": 45, "n_neg": 55}
+== 04:19:58 stock rep1
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=2 (caches flushed)
+{"tag": "stock_salt_completions_n2_decoyfix_rep1", "seed": 1794457109, "use_salt": true, "endpoint": "completions", "auc": 0.656, "pos_hit_rate": 0.0, "colocation_rate": 1.0, "pos_med_ms": 196.17, "neg_med_ms": 196.75, "n_pos": 55, "n_neg": 45}
+== 04:21:32 saltaware rep2
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=2 (caches flushed)
+{"tag": "saltaware_salt_completions_n2_decoyfix_rep2", "seed": 1794457110, "use_salt": true, "endpoint": "completions", "auc": 0.582, "pos_hit_rate": 0.0, "colocation_rate": 0.511, "pos_med_ms": 196.29, "neg_med_ms": 196.45, "n_pos": 47, "n_neg": 53}
+== 04:23:02 saltaware rep3
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=2 (caches flushed)
+{"tag": "saltaware_salt_completions_n2_decoyfix_rep3", "seed": 1794457111, "use_salt": true, "endpoint": "completions", "auc": 0.532, "pos_hit_rate": 0.0, "colocation_rate": 0.595, "pos_med_ms": 196.77, "neg_med_ms": 196.56, "n_pos": 42, "n_neg": 58}
+== 04:24:31 DEFENSE FIXED DONE

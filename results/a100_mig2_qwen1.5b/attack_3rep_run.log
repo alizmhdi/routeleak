@@ -1,0 +1,21 @@
+GPUS=MIG-71719d0c-967d-5d30-a869-e3d0c53f14a3 MIG-ee32e6b3-7a16-54ba-a274-b045591eb472 MIG-ad7ef155-bd81-50c1-b845-45c568351f46
+== 09:52:49 launch 3 stock cache_aware replicas (no cuda graph)
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30003
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=3 (caches flushed)
+== 09:54:26 replica-id oracle n=3 (chance 0.33)
+{"event": "anchors_ready", "route_anchors": false, "anchor_rep": [0, 1, 2]}
+{"tag": "replica_id_direct_n3_s1", "mode": "replica_id", "seed": 1, "n_replicas": 3, "trials": 100, "labeled": 100, "accuracy": 1.0, "chance": 0.333, "zero_cache_hits": true}
+{"event": "anchors_ready", "route_anchors": false, "anchor_rep": [0, 1, 2]}
+{"tag": "replica_id_direct_n3_s2", "mode": "replica_id", "seed": 2, "n_replicas": 3, "trials": 100, "labeled": 100, "accuracy": 1.0, "chance": 0.333, "zero_cache_hits": true}
+{"event": "anchors_ready", "route_anchors": false, "anchor_rep": [0, 1, 2]}
+{"tag": "replica_id_direct_n3_s3", "mode": "replica_id", "seed": 3, "n_replicas": 3, "trials": 100, "labeled": 100, "accuracy": 1.0, "chance": 0.333, "zero_cache_hits": true}
+{"event": "anchors_ready", "route_anchors": true, "anchor_rep": [0, 1, 2]}
+{"tag": "replica_id_routed_n3_s11", "mode": "replica_id", "seed": 11, "n_replicas": 3, "trials": 100, "labeled": 100, "accuracy": 0.97, "chance": 0.333, "zero_cache_hits": true}
+{"event": "anchors_ready", "route_anchors": true, "anchor_rep": [0, 1, 2]}
+{"tag": "replica_id_routed_n3_s12", "mode": "replica_id", "seed": 12, "n_replicas": 3, "trials": 100, "labeled": 100, "accuracy": 0.97, "chance": 0.333, "zero_cache_hits": true}
+{"event": "anchors_ready", "route_anchors": true, "anchor_rep": [0, 1, 2]}
+{"tag": "replica_id_routed_n3_s13", "mode": "replica_id", "seed": 13, "n_replicas": 3, "trials": 100, "labeled": 100, "accuracy": 0.96, "chance": 0.333, "zero_cache_hits": true}
+== 10:24:19 DONE

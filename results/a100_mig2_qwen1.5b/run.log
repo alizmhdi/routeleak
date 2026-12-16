@@ -1,0 +1,106 @@
+== 2026-11-12 02:50:43 UTC GPUS=MIG-907bfb93-2d8d-5c38-9d7b-19777c7820b0 MIG-d17ecf0d-7a33-5bb7-8aad-e86d01d494b1 MODEL=Qwen/Qwen2.5-1.5B-Instruct
+== 2026-11-12 02:50:43 UTC build salt-aware router
+
+==========
+== CUDA ==
+==========
+
+CUDA Version 12.9.2
+
+Container image Copyright (c) 2016-2023, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+
+This container image and its contents are governed by the NVIDIA Deep Learning Container License.
+By pulling and using the container, you accept the terms and conditions of this license:
+https://developer.nvidia.com/ngc/nvidia-deep-learning-container-license
+
+A copy of this license is made available in this container at /NGC-DL-CONTAINER-LICENSE for your convenience.
+
+WARNING: The NVIDIA Driver was not detected.  GPU functionality will not be available.
+   Use the NVIDIA Container Toolkit to start this container with GPU support; see
+   https://docs.nvidia.com/datacenter/cloud-native/ .
+
+
+running 5 tests
+.....
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 392 filtered out; finished in 0.00s
+
+built: build/sglang_router_rs.abi3.so
+-rwxr-xr-x 1 cc cc 36734168 Nov 12 02:58 build/sglang_router_rs.abi3.so
+== 2026-11-12 02:58:38 UTC RQ2 (n=2, 100 trials/condition)
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=2 (caches flushed)
+{"tag": "cache_aware_nosalt_n2", "seed": 1794452318, "use_salt": false, "endpoint": "completions", "auc": 1.0, "pos_hit_rate": 1.0, "colocation_rate": 0.479, "pos_med_ms": 24.12, "neg_med_ms": 195.24, "n_pos": 48, "n_neg": 52}
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=2 (caches flushed)
+{"tag": "cache_aware_salt_n2", "seed": 1794452319, "use_salt": true, "endpoint": "completions", "auc": 0.417, "pos_hit_rate": 0.0, "colocation_rate": 1.0, "pos_med_ms": 195.49, "neg_med_ms": 195.3, "n_pos": 44, "n_neg": 56}
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=round_robin replicas=2 (caches flushed)
+{"tag": "round_robin_salt_n2", "seed": 1794452320, "use_salt": true, "endpoint": "completions", "auc": 0.307, "pos_hit_rate": 0.0, "colocation_rate": 0.0, "pos_med_ms": 195.56, "neg_med_ms": 195.24, "n_pos": 45, "n_neg": 55}
+== 2026-11-12 03:02:51 UTC defense eval (n=2, 100 trials)
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=2 (caches flushed)
+{"tag": "stock_salt_completions_n2", "seed": 1794452571, "use_salt": true, "endpoint": "completions", "auc": 0.595, "pos_hit_rate": 0.0, "colocation_rate": 1.0, "pos_med_ms": 195.07, "neg_med_ms": 195.7, "n_pos": 53, "n_neg": 47}
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=2 (caches flushed)
+{"tag": "stock_salt_chat_n2", "seed": 1794452572, "use_salt": true, "endpoint": "chat", "auc": 1.0, "pos_hit_rate": 1.0, "colocation_rate": 0.0, "pos_med_ms": 25.57, "neg_med_ms": 198.97, "n_pos": 48, "n_neg": 52}
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=2 (caches flushed)
+{"tag": "stock_nosalt_completions_n2", "seed": 1794452573, "use_salt": false, "endpoint": "completions", "auc": 1.0, "pos_hit_rate": 1.0, "colocation_rate": 0.509, "pos_med_ms": 24.56, "neg_med_ms": 195.65, "n_pos": 57, "n_neg": 43}
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=2 (caches flushed)
+{"tag": "saltaware_salt_completions_n2", "seed": 1794452574, "use_salt": true, "endpoint": "completions", "auc": 0.548, "pos_hit_rate": 0.0, "colocation_rate": 0.545, "pos_med_ms": 195.51, "neg_med_ms": 195.67, "n_pos": 55, "n_neg": 45}
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=2 (caches flushed)
+{"tag": "saltaware_salt_chat_n2", "seed": 1794452575, "use_salt": true, "endpoint": "chat", "auc": 0.492, "pos_hit_rate": 0.0, "colocation_rate": 0.553, "pos_med_ms": 198.93, "neg_med_ms": 198.74, "n_pos": 47, "n_neg": 53}
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=2 (caches flushed)
+{"tag": "saltaware_nosalt_completions_n2", "seed": 1794452576, "use_salt": false, "endpoint": "completions", "auc": 1.0, "pos_hit_rate": 1.0, "colocation_rate": 0.5, "pos_med_ms": 25.08, "neg_med_ms": 196.25, "n_pos": 44, "n_neg": 56}
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=2 (caches flushed)
+Workload: 10 tenants × 20 requests = 200 total, ~500 words per system prompt
+{"requests": 50, "cache_hit_rate": 0.8, "avg_ttft_ms": 32.1}
+{"requests": 100, "cache_hit_rate": 0.9, "avg_ttft_ms": 26.4}
+{"requests": 150, "cache_hit_rate": 0.933, "avg_ttft_ms": 24.5}
+{"requests": 200, "cache_hit_rate": 0.95, "avg_ttft_ms": 23.6}
+{"tag": "stock_cache_aware_salted_n2", "seed": 1794452571, "salted": true, "tenants": 10, "requests_per_tenant": 20, "total_requests": 200, "cache_hit_rate": 0.95, "avg_ttft_ms": 23.6, "median_hit_ttft_ms": 20.6, "median_miss_ttft_ms": 69.4, "p95_ttft_ms": 65.6}
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=cache_aware replicas=2 (caches flushed)
+Workload: 10 tenants × 20 requests = 200 total, ~500 words per system prompt
+{"requests": 50, "cache_hit_rate": 0.8, "avg_ttft_ms": 31.1}
+{"requests": 100, "cache_hit_rate": 0.9, "avg_ttft_ms": 25.8}
+{"requests": 150, "cache_hit_rate": 0.933, "avg_ttft_ms": 24.1}
+{"requests": 200, "cache_hit_rate": 0.95, "avg_ttft_ms": 23.3}
+{"tag": "saltaware_cache_aware_salted_n2", "seed": 1794452571, "salted": true, "tenants": 10, "requests_per_tenant": 20, "total_requests": 200, "cache_hit_rate": 0.95, "avg_ttft_ms": 23.3, "median_hit_ttft_ms": 20.5, "median_miss_ttft_ms": 66.9, "p95_ttft_ms": 65.7}
+up: http://127.0.0.1:30001
+up: http://127.0.0.1:30002
+up: http://127.0.0.1:30000
+router up: policy=round_robin replicas=2 (caches flushed)
+Workload: 10 tenants × 20 requests = 200 total, ~500 words per system prompt
+{"requests": 50, "cache_hit_rate": 0.62, "avg_ttft_ms": 39.9}
+{"requests": 100, "cache_hit_rate": 0.8, "avg_ttft_ms": 30.8}
+{"requests": 150, "cache_hit_rate": 0.867, "avg_ttft_ms": 27.3}
+{"requests": 200, "cache_hit_rate": 0.9, "avg_ttft_ms": 25.6}
+{"tag": "stock_round_robin_salted_n2", "seed": 1794452571, "salted": true, "tenants": 10, "requests_per_tenant": 20, "total_requests": 200, "cache_hit_rate": 0.9, "avg_ttft_ms": 25.6, "median_hit_ttft_ms": 20.4, "median_miss_ttft_ms": 66.1, "p95_ttft_ms": 66.1}
+== 2026-11-12 03:12:41 UTC ALL DONE

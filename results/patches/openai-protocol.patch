@@ -1,0 +1,59 @@
+diff --color=never -ruN openai-protocol-1.0.0.orig/src/chat.rs openai-protocol-1.0.0/src/chat.rs
+--- openai-protocol-1.0.0.orig/src/chat.rs	2026-09-26 13:58:54
++++ openai-protocol-1.0.0/src/chat.rs	2026-09-26 14:01:14
+@@ -359,6 +359,14 @@
+     /// Random seed for sampling for deterministic outputs
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub sampling_seed: Option<u64>,
++
++    /// Engine prefix-cache namespace key (SGLang extension)
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub extra_key: Option<String>,
++
++    /// Per-tenant prefix-cache isolation salt (SGLang extension)
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub cache_salt: Option<String>,
+ }
+ 
+ // ============================================================================
+diff --color=never -ruN openai-protocol-1.0.0.orig/src/generate.rs openai-protocol-1.0.0/src/generate.rs
+--- openai-protocol-1.0.0.orig/src/generate.rs	2026-09-26 13:58:54
++++ openai-protocol-1.0.0/src/generate.rs	2026-09-26 14:01:14
+@@ -148,6 +148,10 @@
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub extra_key: Option<String>,
+ 
++    /// Per-tenant prefix-cache isolation salt
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub cache_salt: Option<String>,
++
+     /// Whether to disallow logging for this request (e.g. due to ZDR)
+     #[serde(default)]
+     pub no_logs: bool,
+diff --color=never -ruN openai-protocol-1.0.0.orig/src/responses.rs openai-protocol-1.0.0/src/responses.rs
+--- openai-protocol-1.0.0.orig/src/responses.rs	2026-09-26 13:58:54
++++ openai-protocol-1.0.0/src/responses.rs	2026-09-26 14:01:15
+@@ -616,6 +616,14 @@
+     #[serde(default = "default_repetition_penalty")]
+     #[validate(range(min = 0.0, max = 2.0))]
+     pub repetition_penalty: f32,
++
++    /// Engine prefix-cache namespace key (SGLang extension)
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub extra_key: Option<String>,
++
++    /// Per-tenant prefix-cache isolation salt (SGLang extension)
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub cache_salt: Option<String>,
+ }
+ 
+ #[derive(Debug, Clone, Deserialize, Serialize)]
+@@ -659,6 +667,8 @@
+             top_k: default_top_k(),
+             min_p: 0.0,
+             repetition_penalty: default_repetition_penalty(),
++            extra_key: None,
++            cache_salt: None,
+         }
+     }
+ }

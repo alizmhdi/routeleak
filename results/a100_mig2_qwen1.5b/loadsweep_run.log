@@ -1,0 +1,29 @@
+== 16:24:35 LOAD SWEEP start (read-channel, direct anchors, n=3)
+== 16:24:35 level c0_n3 per_replica=0 extra=''
+{"event": "anchors_ready", "route_anchors": false, "anchor_rep": [0, 1, 2]}
+{"tag": "loadsweep_c0_n3", "mode": "replica_id", "seed": 20, "n_replicas": 3, "trials": 60, "labeled": 60, "accuracy": 1.0, "chance": 0.333, "zero_cache_hits": true}
+== 16:27:33 level c1_n3 per_replica=1 extra=''
+   bg ramp: bg_load: t=10s done=24 (+12/5s) err=0
+{"event": "anchors_ready", "route_anchors": false, "anchor_rep": [0, 1, 2]}
+{"tag": "loadsweep_c1_n3", "mode": "replica_id", "seed": 21, "n_replicas": 3, "trials": 60, "labeled": 60, "accuracy": 0.933, "chance": 0.333, "zero_cache_hits": true}
+== 16:31:01 level c2_n3 per_replica=2 extra=''
+   bg ramp: bg_load: t=10s done=44 (+24/5s) err=0
+{"event": "anchors_ready", "route_anchors": false, "anchor_rep": [0, 1, 2]}
+{"tag": "loadsweep_c2_n3", "mode": "replica_id", "seed": 22, "n_replicas": 3, "trials": 60, "labeled": 60, "accuracy": 0.933, "chance": 0.333, "zero_cache_hits": true}
+== 16:34:33 level c4_n3 per_replica=4 extra=''
+   bg ramp: bg_load: t=10s done=84 (+48/5s) err=0
+{"event": "anchors_ready", "route_anchors": false, "anchor_rep": [0, 1, 2]}
+{"tag": "loadsweep_c4_n3", "mode": "replica_id", "seed": 24, "n_replicas": 3, "trials": 60, "labeled": 60, "accuracy": 0.95, "chance": 0.333, "zero_cache_hits": true}
+== 16:38:14 level c8_n3 per_replica=8 extra=''
+   bg ramp: bg_load: t=10s done=144 (+72/5s) err=0
+{"event": "anchors_ready", "route_anchors": false, "anchor_rep": [0, 1, 2]}
+{"tag": "loadsweep_c8_n3", "mode": "replica_id", "seed": 28, "n_replicas": 3, "trials": 60, "labeled": 60, "accuracy": 0.733, "chance": 0.333, "zero_cache_hits": true}
+== 16:42:17 STRETCH: fully black-box (routed anchors) under load
+== 16:42:17 level routed_c0_n3 per_replica=0 extra='--route-anchors'
+{"event": "anchors_ready", "route_anchors": true, "anchor_rep": [0, 1, 2]}
+{"tag": "loadsweep_routed_c0_n3", "mode": "replica_id", "seed": 40, "n_replicas": 3, "trials": 60, "labeled": 60, "accuracy": 0.983, "chance": 0.333, "zero_cache_hits": true}
+== 16:45:29 level routed_c2_n3 per_replica=2 extra='--route-anchors'
+   bg ramp: bg_load: t=10s done=44 (+26/5s) err=0
+{"event": "anchors_ready", "route_anchors": true, "anchor_rep": [0, 1, 2]}
+{"tag": "loadsweep_routed_c2_n3", "mode": "replica_id", "seed": 42, "n_replicas": 3, "trials": 60, "labeled": 60, "accuracy": 0.65, "chance": 0.333, "zero_cache_hits": true}
+== 16:49:13 DONE

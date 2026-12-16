@@ -1,0 +1,16 @@
+aibrix url http://172.18.0.2:32675
+13:34:14 aibrix prefix-cache seed 1 done
+13:42:47 aibrix prefix-cache seed 2 done
+13:51:28 aibrix prefix-cache seed 3 done
+13:54:58 aibrix random seed 1 done
+13:58:28 aibrix random seed 2 done
+14:02:03 aibrix random seed 3 done
+14:02:03 aibrix battery done
+14:02:03 BATTERY_DONE aibrix
+deployment.apps "qwen-a" deleted from default namespace
+deployment.apps "qwen-b" deleted from default namespace
+service "qwen" deleted from default namespace
+launching ray serve (router=prefix replicas=2 num_gpus=1) pid=396129
+ray serve up on :8000 (router=prefix)
+ray metrics port 
+AIBRIX_RERUN_DONE 14:03:25

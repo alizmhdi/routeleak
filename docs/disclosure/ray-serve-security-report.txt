@@ -1,0 +1,155 @@
+To: security@anyscale.com
+Subject: [Security] Ray Serve LLM PrefixCacheAffinityRouter ignores cache_salt, enabling a cross-tenant timing channel
+
+
+Hello Ray security team,
+
+We are writing privately to report a cross-tenant timing issue in Ray
+Serve LLM's prefix-aware request routing. It affects deployments that
+isolate tenants with vLLM's per-request cache_salt.
+
+
+SUMMARY
+
+PrefixCacheAffinityRouter routes on the prompt (or message) text and does
+not take cache_salt into account. vLLM correctly refuses to share KV
+blocks across salts. The router, however, still sends a request with salt
+B to the replica that holds a matching prefix from an earlier salt-A
+request.
+
+An attacker who knows or guesses a victim tenant's prompt prefix can
+therefore place its own probes on the victim's replica. That replica is
+busy whenever the victim is active, cache hit or not, so the attacker can
+read the victim's activity from its own time to first token. Salting
+removes the cache-hit signal but not this contention signal.
+
+
+AFFECTED VERSIONS
+
+Tested: Ray 2.52 with vLLM 0.11.0, PrefixCacheAffinityRouter, two
+replicas with one GPU each.
+
+From reading the source, the issue is still present in 2.60.1 and on
+master (commit de0650f, 2026-11-23), in
+python/ray/llm/_internal/serve/routing_policies/prefix_aware/prefix_aware_router.py:
+
+  - _extract_text_from_request (master lines 140-172; line 134 in 2.60.1)
+    builds the routing key from "prompt" / "messages" only.
+
+  - On master, _prefix_tree_key_prefix (lines 214-221, added in #66660)
+    places the LoRA model ID before the text, "because vLLM's prefix cache
+    doesn't share KV across LoRA adapters". The same reasoning applies to
+    cache_salt, which is not included. 2.60.1 has no key prefix at all.
+
+The new KVAwareRouter (kv_aware/kv_aware_router.py:132-142) may also be
+affected; we have not tested it. It passes token_ids and lora_name to
+Dynamo's selection service but no cache namespace, even though Dynamo's
+bindings accept a cache_namespace argument. We have not measured whether
+this causes cross-salt co-location or only loses affinity for salted
+traffic.
+
+
+REPRODUCTION (BLACK BOX)
+
+Setup: Ray Serve LLM 2.52 with two replicas, each running vLLM 0.11.0
+(Qwen2.5-1.5B-Instruct, prefix caching enabled, one NVIDIA L40S each).
+Every request carries a cache_salt, and victim and attacker salts always
+differ. All requests are streaming requests to /v1/completions. The
+default power-of-two router serves as the control.
+
+1. Salting works at the engine.
+   We used twelve candidate 600-word prefixes. The victim primes one of
+   them; the attacker probes each candidate with its own salt. Without
+   salts, the fastest probe finds the victim's candidate in 100% of 180
+   trials. With distinct salts it does so in only 13% of 120 trials;
+   chance is 8%.
+
+2. Placement ignores the salt.
+   We replaced only the engine with a recording stub, using the
+   engine-class hook, and used fresh prefixes. A probe with salt B went
+   to the replica that had served the same text under salt A in every
+   pair (co-location 1.00), versus about 0.5 for the power-of-two
+   control. The only exceptions were 4% of measurements in which the
+   router's queue-imbalance fallback sent every probe to one replica.
+
+3. Contention reveals victim activity.
+   Eight victim workers repeatedly send requests that share a prefix P,
+   each with a fresh suffix. Over 60 rounds, alternately active and idle,
+   the attacker sends one probe that shares P (SHARED) and one with a
+   fresh prefix (FRESH).
+   - When the victim is active, the SHARED probe's median latency rises
+     by 58 ms; the FRESH probe's rises by 2 ms.
+   - The active-vs-idle AUC is 0.99 for SHARED and 0.65 for FRESH.
+   - All three independent runs show a reliable SHARED-over-FRESH
+     advantage (paired-bootstrap delta +0.25 to +0.43).
+   - Under power-of-two routing, both probes slow down by a similar amount
+     and the prefix advantage disappears.
+
+4. Contention identifies the victim's prefix.
+   The victim uses one of 10 candidate prefixes; the attacker probes all
+   10 and picks the slowest. This names the victim's candidate in 45% of
+   120 trials (Wilson 95% CI 36-54%). Chance is 10%, and the control
+   gives 10%. With 10 real public role prompts as the candidates, the rate
+   is 40%.
+
+We can share the harness, the raw per-trial results, and the exact
+configurations on request.
+
+
+IMPACT
+
+Attacker requirements:
+  - be another tenant of the same Serve LLM deployment;
+  - know or guess candidate prefixes (for example a published system
+    prompt, a template, or a shared document);
+  - measure its own response times.
+The attacker does not need the victim's salt.
+
+What the attacker learns: when the victim is active with a given prefix,
+and which prefix from a candidate set it is using. This does not allow
+arbitrary prompt reconstruction.
+
+Who is exposed: operators who rely on per-tenant cache_salt for tenant
+isolation, as vLLM's security guidance recommends, while using
+prefix-aware routing.
+
+
+SUGGESTED FIX
+
+Extend _prefix_tree_key_prefix to include a digest of the request's
+cache_salt, read from the request object the same way prompt / messages
+already are. For example:
+
+    # request = the OpenAI request object found in pending_request.args
+    salt = getattr(request, "cache_salt", None)
+    salt_tag = hashlib.sha256(salt.encode()).hexdigest() if salt else ""
+    return f"\0{model_id or ''}\0{salt_tag}\0" if (model_id or salt) else ""
+
+Any other field vLLM uses in its cache key (multimodal inputs, for
+instance) belongs in the same prefix. KVAwareRouter could pass the salt
+as cache_namespace.
+
+This costs no cache reuse, since vLLM never shares KV across salts.
+
+We validated this approach in another text-keyed router (SGLang router
+0.3.2), rebuilt with a salt-first key and no other change. Identification
+fell from 100% to 12% (chance 10%). Co-location of differently salted
+pairs fell from 1.00 to 0.48, while identical requests still stayed
+together.
+
+Note that this removes targeted placement only. Tenants who share a
+replica by chance or because of load balancing can still observe each
+other's aggregate load.
+
+
+DISCLOSURE
+
+We are preparing an academic paper that includes this finding and would
+like to coordinate with you. We propose public disclosure on [DATE, e.g.
+2027-02-21, 90 days from this report] or when a fix is released, whichever
+comes first. We are happy to adjust this timeline. Please also let us know
+whether and how you would like to be credited.
+
+Best regards,
+[Your name]
+[Affiliation / contact]
